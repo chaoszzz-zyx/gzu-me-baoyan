@@ -6,6 +6,17 @@ import { universities, batches, backgroundFields, tipFields } from '../lib/catal
 const text = value => value instanceof Date ? value.toISOString().slice(0, 10)
   : String(value ?? '').replace(/\r\n?/g, '\n').trim();
 export const norm = value => text(value).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+const placeholder = value => /^(?:1|同上|已填|已填写|见前|见上)$/.test(norm(value));
+const background = ['grade', ...backgroundFields.map(([key]) => key)];
+const optional = ['major', ...tipFields.map(([key]) => key), 'college', 'note', 'cloudUrl', 'cloudName', 'cloudCode'];
+
+function clean(row) {
+  const repeated = background.filter(key => placeholder(row[key])).length >= 2;
+  for (const key of [...background, ...optional]) {
+    if (!placeholder(row[key])) continue;
+    row[key] = key === 'ranking' && norm(row[key]) === '1' && !repeated ? '1' : '';
+  }
+}
 
 export async function sheets(file) {
   if (/\.xlsx$/i.test(file)) return readExcel(file);
@@ -89,19 +100,24 @@ function attachments({ cloudName, cloudUrl = '', cloudCode }) {
   try { url = new URL(link); } catch { throw Error('网盘链接格式错误'); }
   if (url.username || url.password) throw Error('网盘链接中不可包含登录信息');
   const code = cloudCode || cloudUrl.match(/(?:提取码|密码)\s*[:：=]?\s*([a-z0-9_-]+)/i)?.[1] || url.searchParams.get('pwd') || '';
-  return [{ type: 'cloud', name: cloudName || '网盘复试资料', url: url.href, code }];
+  return [{ type: 'cloud', name: cloudName || '网盘复试资料', url: url.href, code: placeholder(code) ? '' : code }];
 }
 
-function convert(row, headers) {
-  const explicit = row.type && choose(row.type, { post: /经验|^post$/, shortlist: /入面|未参营|^shortlist$/ }, '投稿类型');
-  const isPost = explicit ? explicit === 'post' : Boolean(row.process || row.interview ||
-    (headers.includes('process') || headers.includes('interview')) && !row.college && !row.note);
-  if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
-  const major = choose(row.major || row.undergrad_major, {
+export function majorId(value) {
+  return choose(value, {
     jizi: /机自|农机|机械设计|农业机械|^jizi$/,
     chengxing: /成型|成形|^chengxing$/,
     gongshe: /工设|工业设计|^gongshe$/,
   }, '专业通道');
+}
+
+function convert(row, headers) {
+  clean(row);
+  const explicit = row.type && choose(row.type, { post: /经验|^post$/, shortlist: /入面|未参营|^shortlist$/ }, '投稿类型');
+  const isPost = explicit ? explicit === 'post' : Boolean(row.process || row.interview ||
+    (headers.includes('process') || headers.includes('interview')) && !row.college && !row.note);
+  if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
+  const major = row.major ? majorId(row.major) : '';
   const university = schoolId(row.university);
   const batch = choose(row.batch, {
     冬令营: /冬令营/, 夏令营: /夏令营/, 预推免: /预推免/, 九推: /九推|9推/, 十推: /十推|10推/,

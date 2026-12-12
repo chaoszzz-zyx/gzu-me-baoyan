@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync
 import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { backgroundFields } from '../lib/catalog.ts';
-import { norm, processSheet, sheets } from './wps-rows.mjs';
+import { majorId, norm, processSheet, sheets } from './wps-rows.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const files = ['authors', 'posts', 'shortlists'];
@@ -26,36 +26,78 @@ function fingerprint(item) {
   return hash([item.authorId, item.major, item.university, item.batch, item.year, ...details.map(norm)]);
 }
 
-function importer(content) {
-  const initial = new Set(content.authors.map(a => a.id));
+function compatible(a, b) {
+  return (!a.grade || !b.grade || grade(a.grade) === grade(b.grade))
+    && (!a.undergrad_major || !b.undergrad_major || degree(a.undergrad_major) === degree(b.undergrad_major));
+}
+
+function fill(person, author) {
+  for (const key of fieldKeys) {
+    if (!norm(person[key]) && author[key]) person[key] = author[key];
+  }
+}
+
+// Collect identities across both forms before resolving any channel or fingerprint.
+function mergeProfiles(existing, rows) {
+  const profiles = new Map();
+  const byName = Map.groupBy(rows.map(row => row.author), a => norm(a.name));
+  for (const [name, authors] of byName) {
+    const known = existing.filter(a => norm(a.name) === name);
+    const groups = known.map(original => ({ original, person: { ...original } }));
+    const evidence = [...known, ...authors];
+    const completeness = a => fieldKeys.filter(key => a[key]).length;
+    // Prefer a complete card and a deterministic tie-breaker over workbook order.
+    authors.sort((a, b) => completeness(b) - completeness(a) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    for (const author of authors) {
+      const matches = groups.filter(group => compatible(group.person, author));
+      // A blank continuation must never bridge two incompatible namesakes.
+      if (matches.length > 1) continue;
+      if (!author.grade || !author.undergrad_major) {
+        const possible = evidence.filter(other => compatible(other, author));
+        if (new Set(possible.map(a => grade(a.grade)).filter(Boolean)).size > 1 ||
+            new Set(possible.map(a => degree(a.undergrad_major)).filter(Boolean)).size > 1) continue;
+      }
+      let group = matches[0];
+      if (!group) {
+        group = { person: { ...author } };
+        groups.push(group);
+      } else fill(group.person, author);
+      profiles.set(author, group);
+    }
+  }
+  return profiles;
+}
+
+function importRows(content, rows) {
+  const profiles = mergeProfiles(content.authors, rows);
   const updated = new Set();
   const seen = { posts: new Set(content.posts.map(fingerprint)), shortlists: new Set(content.shortlists.map(fingerprint)) };
-  function add({ author, type, entry }) {
-    const candidates = content.authors.filter(a => norm(a.name) === norm(author.name)
-      && (!a.grade || !author.grade || grade(a.grade) === grade(author.grade))
-      && (!a.undergrad_major || !author.undergrad_major || degree(a.undergrad_major) === degree(author.undergrad_major)));
-    if (candidates.length > 1) return '存在多位同名作者，请补充年级和本科专业';
-    let person = candidates[0];
-    if (!person) {
-      const id = 'author-' + hash([norm(author.name), grade(author.grade), norm(author.undergrad_major)]);
-      if (content.authors.some(a => a.id === id)) return '作者编号冲突，请核对姓名和年级';
-      person = { id, ...author };
-      content.authors.push(person);
-    } else {
-      for (const key of fieldKeys) {
-        if (!norm(person[key]) && author[key]) {
-          person[key] = author[key];
-          if (initial.has(person.id)) updated.add(person.id);
-        }
+  for (const { author, type, entry, skip } of rows) {
+    const group = profiles.get(author);
+    if (!group) { skip('存在多位同名作者，请补充年级和本科专业'); continue; }
+    const { person, original } = group;
+    if (!entry.major) {
+      try { entry.major = majorId(person.undergrad_major); }
+      catch { skip('无法从本科专业推断专业通道，请填写专业通道或补全本科专业'); continue; }
+    }
+    if (original) {
+      if (!updated.has(original.id) && fieldKeys.some(key => original[key] !== person[key])) {
+        Object.assign(original, person);
+        updated.add(original.id);
       }
+    } else if (!person.id) {
+      const id = 'author-' + hash([norm(person.name), grade(person.grade), norm(person.undergrad_major)]);
+      if (content.authors.some(a => a.id === id)) { skip('作者编号冲突，请核对姓名和年级'); continue; }
+      person.id = id;
+      content.authors.push(person);
     }
     entry.authorId = person.id;
     const key = fingerprint(entry);
-    if (seen[type].has(key)) return '已导入，跳过重复记录';
+    if (seen[type].has(key)) { skip('已导入，跳过重复记录'); continue; }
     seen[type].add(key);
     content[type].push({ id: (type === 'posts' ? 'post-' : 'shortlist-') + key, ...entry });
   }
-  return { add, updated };
+  return updated;
 }
 
 function build(cwd) {
@@ -156,7 +198,7 @@ async function main() {
     content[key] = data;
     counts[key] = data.length;
   });
-  const { add, updated } = importer(content);
+  const rows = [];
   let skipped = 0;
   console.log(values['dry-run'] ? '【只读预览】不会修改文件。' : '正在检查投稿…');
   for (const filename of inputs) {
@@ -166,11 +208,11 @@ async function main() {
       const skip = (line, reason) => { skipped++; console.log(label + ' 第 ' + line + ' 行：' + reason); };
       console.log('检查 ' + label);
       processSheet(data, (parsed, line) => {
-        const reason = add(parsed);
-        if (reason) skip(line, reason);
+        rows.push({ ...parsed, skip: reason => skip(line, reason) });
       }, skip, warning => console.log('注意：' + warning));
     }
   }
+  const updated = importRows(content, rows);
   const [authors, posts, shortlists] = files.map(key => content[key].length - counts[key]);
   console.log('新增作者 ' + authors + '，补全作者 ' + updated.size + '，新增经验贴 ' + posts + '，新增入面信息 ' + shortlists + '，跳过 ' + skipped + '。');
   if (!authors && !updated.size && !posts && !shortlists) {

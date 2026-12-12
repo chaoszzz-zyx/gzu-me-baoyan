@@ -18,7 +18,7 @@ function workbook(rows) {
   const strings = [];
   const xml = rows.map((row, i) => '<row r="' + (i + 1) + '">' + row.map((value, j) => {
     const cell = '<c r="' + String.fromCharCode(65 + j) + (i + 1) + '"';
-    if (typeof value === 'number') return cell + (j === 0 ? ' s="1"' : '') + '><v>' + value + '</v></c>';
+    if (typeof value === 'number') return cell + (rows[0][j] === '提交时间' ? ' s="1"' : '') + '><v>' + value + '</v></c>';
     if (j === 3) return cell + ' t="inlineStr"><is><t>' + value + '</t></is></c>';
     return cell + ' t="s"><v>' + (strings.push(value) - 1) + '</v></c>';
   }).join('') + '</row>').join('');
@@ -35,7 +35,7 @@ function workbook(rows) {
   });
 }
 
-test('隔离导入、完整构建、幂等、失败回滚', t => {
+function sandbox(t) {
   const root = mkdtempSync(join(tmpdir(), 'wps-import-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const inbox = join(root, 'inbox');
@@ -53,11 +53,16 @@ test('隔离导入、完整构建、幂等、失败回滚', t => {
     return log;
   };
   for (const name of names) writeFileSync(join(content, name + '.json'), '[\r\n]\r\n');
+  return { inbox, content, run, snapshot };
+}
+
+test('隔离导入、完整构建、幂等、失败回滚', t => {
+  const { inbox, content, run, snapshot } = sandbox(t);
   writeFileSync(join(content, 'authors.json'), JSON.stringify([{ id: 'existing', name: '小林', grade: '2022级', ranking: '2/100' }]));
   const before = snapshot();
   assert.match(run(['--dry-run']), /未找到投稿表格/);
   const post = [45658.5, '通过', '保研经验投稿', '小 林', 2022, '机械设计', '浙大', '夏令营', 2025,
-    '签到\n专业面试', '第一题\n第二题', '国家奖学金', 'https://pan.baidu.com/s/xxx 提取码: abcd', '不应公开', '3/100'];
+    '签到\n专业面试', '第一题\n第二题', '国家奖学金', 'https://pan.baidu.com/s/xxx 提取码: abcd', '不应公开', '1'];
   const shortlist = ['2025-06-01', 'YES', '入面信息投稿', '小林', 2022, '农机', '沈自所', '9推', 2025];
   writeFileSync(join(inbox, '1.xlsx'), workbook([
     ['提交时间', '审核状态', '投稿类型', '昵称', '年级', '专业通道', '目标高校或研究所名称', '批次', '年份',
@@ -97,6 +102,81 @@ test('隔离导入、完整构建、幂等、失败回滚', t => {
   const invalid = snapshot();
   assert.match(run([], false), /已回滚/);
   assert.deepEqual(snapshot(), invalid);
+});
+
+const profileHeaders = ['专业通道', '目标高校', '批次', '昵称', '年份', '年级', '保研院校及学院', '保研专业',
+  '本科专业', '专业排名', '科研情况', '竞赛情况', '荣誉奖项'];
+const first = ['机自', '浙大', '夏令营', '小周', 2026, '2023级', '浙江大学机械工程学院', '机械工程',
+  '机械设计制造及其自动化', '2/118', '参与课题', '竞赛一等奖', '国家奖学金'];
+const repeat = [1, '华科', '9推', '小 周', 2026, 1, '同上', '已填', '１', 1, '见前', '见上', '已填写'];
+
+test('倒序双表先合并背景，再回推通道、构建和去重', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const experience = [
+    [...profileHeaders, '考核流程', '面试真题回忆', '交通方式', '酒店选择', '入校方式', '其他提示', '网盘链接', '资料名称', '提取码'],
+    [...repeat, '专业面试', '机械原理', 1, '同上', '１', '已填写', 'https://pan.baidu.com/s/test', 1, '见上'],
+    [...first, '英语面试', '英语自我介绍', '见前', 1, '已填', '１', 1, 1, 1],
+  ];
+  const shortlist = [
+    [...profileHeaders, '入面学院', '未参营备注'],
+    ['１', '沈自所', '预推免', ...repeat.slice(3), 1, '同上'],
+    ['1', '上交', '冬令营', '无资料', 2026],
+  ];
+  writeFileSync(join(inbox, '1-入面信息.xlsx'), workbook(shortlist));
+  writeFileSync(join(inbox, '2-保研经验.xlsx'), workbook(experience));
+  const before = snapshot();
+  const preview = run(['--dry-run']);
+  assert.match(preview, /新增作者 1，补全作者 0，新增经验贴 2，新增入面信息 1，跳过 1/);
+  assert.match(preview, /第 3 行：无法从本科专业推断/);
+  assert.deepEqual(snapshot(), before);
+  assert.match(run(), /构建通过/);
+  const after = snapshot();
+  const [authors, posts, shortlists] = after.map(value => JSON.parse(value));
+  assert.equal(authors.length, 1);
+  const { id, ...profile } = authors[0];
+  assert.deepEqual(profile, {
+    name: '小周', grade: '2023级', destination: '浙江大学机械工程学院', graduate_major: '机械工程',
+    undergrad_major: '机械设计制造及其自动化', ranking: '2/118', research: '参与课题', competitions: '竞赛一等奖', honors: '国家奖学金',
+  });
+  assert.doesNotMatch(after.join(''), /"(?:1|１|同上|已填|已填写|见前|见上)"/);
+  assert.deepEqual([...posts, ...shortlists].map(item => item.university), ['hust', 'zju', 'cas-sia']);
+  for (const item of [...posts, ...shortlists]) {
+    assert.equal(item.authorId, id);
+    assert.equal(item.major, 'jizi');
+  }
+  assert.equal(posts[0].attachments[0].code, '');
+  assert.equal(posts[0].attachments[0].name, '网盘复试资料');
+  assert.deepEqual(posts[1].attachments, []);
+  assert.equal(shortlists[0].college, '');
+  assert.equal(shortlists[0].note, '');
+  assert.match(run(), /没有需要写入/);
+  assert.deepEqual(snapshot(), after);
+});
+
+test('真实第一名、续填排名与一行一所', () => {
+  const accepted = [];
+  const skipped = [];
+  const top = [...first];
+  top[9] = 1;
+  processSheet([profileHeaders, top, repeat, ['工设', '上交、浙大', '夏令营', '小陈', 2026]],
+    item => accepted.push(item), line => skipped.push(line));
+  assert.equal(accepted.length, 2);
+  assert.equal(accepted[0].author.ranking, '1');
+  assert.equal(accepted[1].author.ranking, '');
+  assert.deepEqual(skipped, [4]);
+});
+
+test('同名不同年级或本科专业不混用，资料不足时跳过歧义行', t => {
+  const { inbox, run } = sandbox(t);
+  const rows = [profileHeaders, repeat, first,
+    ['工设', '上交', '九推', '小周', 2026, '2023级', '', '', '工业设计'],
+    ['机自', '华科', '九推', '小周', 2026, '2022级', '', '', '机自']];
+  for (const data of [rows, [profileHeaders, ...rows.slice(1).reverse()]]) {
+    writeFileSync(join(inbox, '同名.xlsx'), workbook(data));
+    const preview = run(['--dry-run']);
+    assert.match(preview, /存在多位同名作者/);
+    assert.match(preview, /新增作者 3，补全作者 0，新增经验贴 0，新增入面信息 3，跳过 1/);
+  }
 });
 
 test('审核白名单、重复审核列与缺失姓名', () => {
