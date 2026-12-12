@@ -29,7 +29,7 @@ jobs:
         run: |
           repo="${GITHUB_REPOSITORY#*/}"
           owner="${GITHUB_REPOSITORY_OWNER}"
-          if [[ "${repo,,}" == "${owner,,}.github.io" ]]; then
+          if [[ -s public/CNAME || "${repo,,}" == "${owner,,}.github.io" ]]; then
             echo 'NEXT_PUBLIC_BASE_PATH=' >> "$GITHUB_ENV"
           else
             echo "NEXT_PUBLIC_BASE_PATH=/$repo" >> "$GITHUB_ENV"

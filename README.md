@@ -9,7 +9,7 @@
 
 <br />
 
-### ✨ [点击进入在线网站](https://chaoszzz-zyx.github.io/gzu-me-baoyan/) ✨
+### ✨ [点击进入在线网站](https://jxbaoyan.top/) ✨
 
 </div>
 
