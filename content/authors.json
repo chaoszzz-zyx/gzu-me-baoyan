@@ -1,0 +1,41 @@
+[
+  {
+    "id": "admin",
+    "name": "机械学院站长",
+    "grade": "2021级",
+    "avatar": "teal",
+    "identity": "admitted",
+    "destination": "贵州大学机械工程学院",
+    "graduate_major": "机械工程",
+    "undergrad_major": "机械设计制造及其自动化",
+    "ranking": "5/116",
+    "research": "参与机械结构优化与疲劳分析项目",
+    "competitions": "全国大学生机械创新设计大赛省级一等奖"
+  },
+  {
+    "id": "linyuan",
+    "name": "林远",
+    "grade": "2022级",
+    "avatar": "blue",
+    "identity": "admitted",
+    "destination": "浙江大学机械工程学院",
+    "graduate_major": "机械工程",
+    "undergrad_major": "机械设计制造及其自动化",
+    "ranking": "2/118",
+    "research": "参与六轴机械臂末端夹具项目，负责传动方案、仿真与样机测试。",
+    "competitions": "全国大学生机械创新设计大赛省级一等奖；工程实践与创新能力大赛省级二等奖。"
+  },
+  {
+    "id": "chenmo",
+    "name": "陈墨",
+    "grade": "2022级",
+    "avatar": "rose",
+    "identity": "admitted",
+    "destination": "哈尔滨工业大学材料科学与工程学院",
+    "graduate_major": "材料加工工程",
+    "undergrad_major": "材料成型及控制工程",
+    "ranking": "1/64",
+    "research": "参与镁合金板材热成形实验，负责显微组织观察与工艺参数记录。",
+    "competitions": "中国大学生材料热处理创新创业大赛省级一等奖。"
+  }
+]

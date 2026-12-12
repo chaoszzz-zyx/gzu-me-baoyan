@@ -1,0 +1,32 @@
+[
+  {
+    "id": "demo-shortlist-zju",
+    "authorId": "linyuan",
+    "major": "jizi",
+    "university": "zju",
+    "college": "机械工程学院",
+    "batch": "预推免",
+    "year": 2025,
+    "note": "确认入面后与另一场考核时间冲突，未参加。"
+  },
+  {
+    "id": "demo-shortlist-sjtu",
+    "authorId": "linyuan",
+    "major": "jizi",
+    "university": "sjtu",
+    "college": "机械与动力工程学院",
+    "batch": "夏令营",
+    "year": 2025,
+    "note": "与本科实习安排冲突，未参营。"
+  },
+  {
+    "id": "demo-shortlist-hit",
+    "authorId": "chenmo",
+    "major": "chengxing",
+    "university": "hit",
+    "college": "材料科学与工程学院",
+    "batch": "夏令营",
+    "year": 2024,
+    "note": "收到入营通知后因行程冲突未参营。"
+  }
+]
