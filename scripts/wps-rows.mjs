@@ -1,0 +1,145 @@
+import { readFile } from 'node:fs/promises';
+import { parse } from 'csv-parse/sync';
+import readExcel from 'read-excel-file/node';
+import { universities, batches, backgroundFields, tipFields } from '../lib/catalog.ts';
+
+const text = value => value instanceof Date ? value.toISOString().slice(0, 10)
+  : String(value ?? '').replace(/\r\n?/g, '\n').trim();
+export const norm = value => text(value).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+
+export async function sheets(file) {
+  if (/\.xlsx$/i.test(file)) return readExcel(file);
+  const bytes = await readFile(file);
+  let csv;
+  try { csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { csv = new TextDecoder('gb18030', { fatal: true }).decode(bytes); }
+  return [{ sheet: 'CSV', data: parse(csv, { bom: true, relax_column_count: true }) }];
+}
+
+// Only explicitly recognized columns may become public content.
+const columns = {
+  status: /审核状态|是否通过|审核结果|^状态/,
+  date: /提交时间|提交日期|填表时间/,
+  type: /投稿类型|投稿类别|信息类型/,
+  name: /昵称|显示名|^姓名|^你的姓名|^您的姓名|^作者姓名|^投稿人姓名/,
+  grade: /年级|入学年份/,
+  destination: /保研院校|保研去向|录取院校|最终去向|保研学校/,
+  graduate_major: /保研专业|录取专业|研究生专业/,
+  undergrad_major: /本科专业|本科所学专业/,
+  ranking: /专业排名|专业名次|成绩排名|^排名/,
+  research: /科研/,
+  competitions: /竞赛|比赛经历/,
+  honors: /荣誉|获奖情况|奖学金/,
+  major: /专业通道|专业类别|专业方向通道|^通道$|^专业$/,
+  college: /入面学院|入营学院|目标学院|学院或方向|学院\/方向|^学院$/,
+  university: /目标高校|目标院校|目标学校|目标大学|高校名称|院校名称|学校名称|入[面营]院校|入[面营]高校|研究所名称|^高校|^院校|^学校/,
+  batch: /批次|推免阶段/,
+  year: /年份|年度|^年$/,
+  process: /考核流程|考核过程|面试流程|考核环节/,
+  interview: /面试真题|真题回忆|面试问题|面试题|^真题/,
+  transport: /交通/,
+  hotel: /酒店|住宿/,
+  entrance: /入校|进校/,
+  note: /未参营|未参加|备注/,
+  other_tip: /其他提示|其他补充|其它提示|暖心提示/,
+  cloudName: /资料名称|文件名称/,
+  cloudCode: /^(?:网盘)?提取码|^密码$/,
+  cloudUrl: /网盘|资料链接|分享链接|复试资料/,
+};
+
+function column(header) {
+  const label = norm(header).replace(/^[*#\d.、()题:]+/, '').replace(/\*+$/, '');
+  if (/^(提交人|序号|ip|提交者|填表人|手机号|联系方式|邮箱)/.test(label)) return;
+  const short = label.split(/[(:]/)[0];
+  const entries = Object.entries(columns);
+  return entries.find(([, pattern]) => pattern.test(short))?.[0]
+    ?? entries.find(([, pattern]) => pattern.test(label))?.[0];
+}
+
+const schools = universities.map(u => ({ id: u.id, terms: [u.name, u.id, ...u.aliases].map(norm) }));
+function schoolId(value) {
+  const q = norm(value);
+  if (!q) throw Error('缺少目标高校');
+  let found = schools.filter(s => s.terms.includes(q));
+  if (!found.length && q.length >= 2) found = schools.filter(s => s.terms.some(term => term.includes(q)));
+  if (found.length !== 1) throw Error(found.length ? '高校简称匹配多所院校，请填写全称' : '目标高校未匹配到目录，请核对名称');
+  return found[0].id;
+}
+
+function choose(value, options, label) {
+  const matches = Object.entries(options).filter(([, pattern]) => pattern.test(norm(value)));
+  if (matches.length !== 1) throw Error(label + '缺失、无法识别或有多个选项');
+  return matches[0][0];
+}
+
+function submissionDate(value) {
+  if (/^\d{5}(?:\.\d+)?$/.test(value)) return new Date((Math.floor(Number(value)) - 25569) * 86400000).toISOString().slice(0, 10);
+  const match = value.match(/^(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})/);
+  if (match) {
+    const iso = [match[1], match[2].padStart(2, '0'), match[3].padStart(2, '0')].join('-');
+    if (Number.isFinite(Date.parse(iso)) && new Date(iso).toISOString().startsWith(iso)) return iso;
+  }
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+}
+
+function attachments({ cloudName, cloudUrl = '', cloudCode }) {
+  const link = cloudUrl.match(/https?:\/\/[^\s，。；、【】（）<>"]+/i)?.[0].split(/提取码|密码/)[0].replace(/[,;:]+$/, '');
+  if (!link) return [];
+  let url;
+  try { url = new URL(link); } catch { throw Error('网盘链接格式错误'); }
+  if (url.username || url.password) throw Error('网盘链接中不可包含登录信息');
+  const code = cloudCode || cloudUrl.match(/(?:提取码|密码)\s*[:：=]?\s*([a-z0-9_-]+)/i)?.[1] || url.searchParams.get('pwd') || '';
+  return [{ type: 'cloud', name: cloudName || '网盘复试资料', url: url.href, code }];
+}
+
+function convert(row, headers) {
+  const explicit = row.type && choose(row.type, { post: /经验|^post$/, shortlist: /入面|未参营|^shortlist$/ }, '投稿类型');
+  const isPost = explicit ? explicit === 'post' : Boolean(row.process || row.interview ||
+    (headers.includes('process') || headers.includes('interview')) && !row.college && !row.note);
+  if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
+  const major = choose(row.major || row.undergrad_major, {
+    jizi: /机自|农机|机械设计|农业机械|^jizi$/,
+    chengxing: /成型|成形|^chengxing$/,
+    gongshe: /工设|工业设计|^gongshe$/,
+  }, '专业通道');
+  const university = schoolId(row.university);
+  const batch = choose(row.batch, {
+    冬令营: /冬令营/, 夏令营: /夏令营/, 预推免: /预推免/, 九推: /九推|9推/, 十推: /十推|10推/,
+  }, '批次');
+  const year = Number(norm(row.year).match(/^(\d{4})(?:年|届|-\d\d-\d\d)?$/)?.[1]);
+  if (!batches.includes(batch) || !(year >= 2000 && year <= 2100)) throw Error('请填写 2000 至 2100 之间的四位年份');
+  if (isPost && (!row.process || !row.interview)) throw Error('经验投稿缺少考核流程或面试真题回忆');
+  const pick = fields => Object.fromEntries(fields.map(([key]) => [key, row[key] || '']));
+  const author = { name: row.name, grade: row.grade || '', ...pick(backgroundFields) };
+  const details = isPost ? {
+    process: row.process, interview: row.interview, ...pick(tipFields),
+    date: submissionDate(row.date || ''), attachments: attachments(row),
+  } : { college: row.college || '', note: row.note || '' };
+  return { author, type: isPost ? 'posts' : 'shortlists', entry: { major, university, batch, year, ...details } };
+}
+
+export function processSheet(data, accept, skip, warn = () => {}) {
+  const start = data.findIndex(cells => {
+    const keys = cells.map(column);
+    return keys.includes('university') && keys.includes('batch');
+  });
+  if (start < 0) return skip(1, '未找到包含目标高校和批次的表头');
+  const headers = data[start].map(column);
+  if (!headers.includes('status')) warn('未检测到审核状态列，将导入全部有效行。请确认已删除未通过的投稿。');
+  for (let i = start + 1; i < data.length; i++) {
+    const cells = data[i];
+    if (!cells.some(c => c != null && c !== '')) continue;
+    let parsed;
+    try {
+      const row = {};
+      headers.forEach((key, index) => {
+        if (!key) return;
+        const value = text(cells[index]);
+        if (key === 'status' && !/^(通过|已通过|是|1|ok|yes)$/i.test(value)) throw Error('审核未通过或状态为空');
+        if (value && !row[key]) row[key] = value;
+      });
+      parsed = convert(row, headers);
+    } catch (error) { skip(i + 1, error.message); continue; }
+    accept(parsed, i + 1);
+  }
+}

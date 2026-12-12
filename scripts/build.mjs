@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { copyFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Next's browser router requests flattened segment files. Windows exports
 // some of them as nested directories, while Linux already emits flat names.
@@ -23,7 +24,7 @@ async function prepareRoutes(directory, root = false) {
   }
 }
 
-const next = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'build'], {
+const next = spawn(process.execPath, [fileURLToPath(import.meta.resolve('next/dist/bin/next')), 'build'], {
   stdio: 'inherit', windowsHide: true,
 });
 const [code] = await once(next, 'exit');
