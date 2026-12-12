@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, ClipboardCopy, FileJson, FileText } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { Suspense, useRef, useState, type FormEvent } from 'react';
 import { backgroundFields, batches, findMajor, findUniversity, majors, tipFields } from '@/lib/catalog';
 import { copyText } from '@/lib/clipboard';
 import { identityLabels, type Attachment, type Person, type Post, type Shortlist } from '@/lib/models';
@@ -13,16 +13,25 @@ import { UniversityPicker } from './university-picker';
 type Tab = 'post' | 'shortlist';
 type Output = { markdown: string; json: string };
 
-export function ContributionFormFromUrl({ year }: { year: number }) {
+type EditorProps = { year: number; forms: Record<Tab, string> };
+
+export function ContributionEditor(props: EditorProps) {
+  // Export the default form in static HTML until the browser can apply URL presets.
+  return <Suspense fallback={<div inert><ContributionForm {...props} initialTab="post" initialMajor={majors[0].id} initialUniversity="" /></div>}>
+    <ContributionFormFromUrl {...props} />
+  </Suspense>;
+}
+
+function ContributionFormFromUrl(props: EditorProps) {
   const query = useSearchParams();
   const major = findMajor(query.get('major') ?? '')?.id ?? majors[0].id;
   const university = findUniversity(query.get('university') ?? '')?.id ?? '';
   return <ContributionForm key={query.toString()} initialTab={query.get('tab') === 'shortlist' ? 'shortlist' : 'post'}
-    initialMajor={major} initialUniversity={university} year={year} />;
+    initialMajor={major} initialUniversity={university} {...props} />;
 }
 
-function ContributionForm({ initialTab, initialMajor, initialUniversity, year }: {
-  initialTab: Tab; initialMajor: string; initialUniversity: string; year: number;
+function ContributionForm({ initialTab, initialMajor, initialUniversity, year, forms }: EditorProps & {
+  initialTab: Tab; initialMajor: string; initialUniversity: string;
 }) {
   const [tab, setTab] = useState(initialTab);
   const [university, setUniversity] = useState(initialUniversity);
@@ -118,6 +127,9 @@ function ContributionForm({ initialTab, initialMajor, initialUniversity, year }:
       <button type="button" className={'pill' + (tab === 'shortlist' ? ' active' : '')} aria-pressed={tab === 'shortlist'}
         onClick={() => { setTab('shortlist'); setError(''); setOutput(undefined); }}>入面信息</button>
     </SlidingTabs>
+    {forms[tab] && <a className="text-button wps-direct" href={forms[tab]} target="_blank" rel="noopener noreferrer">
+      直接通过 WPS 表单填写 <ArrowUpRight size={16} />
+    </a>}
     <form className="fields" onSubmit={generate} onChange={() => { setError(''); if (output) setOutput(undefined); }}>
       <fieldset><legend>目标院校</legend>
         <div className="field-grid">
@@ -149,7 +161,10 @@ function ContributionForm({ initialTab, initialMajor, initialUniversity, year }:
         <label>年级<input name="grade" maxLength={20} placeholder="如 2022 级" /></label>
         <label>当前身份<select name="identity"><option value="">暂不填写</option><option value="admitted">已上岸</option><option value="preparing">努力中</option></select></label>
         {backgroundFields.map(([key, label]) => <label key={key}>{label}
-          {key === 'research' || key === 'competitions' ? <textarea name={key} rows={2} maxLength={1200} /> : <input name={key} maxLength={120} />}
+          {key === 'honors' && <small> 选填</small>}
+          {key === 'research' || key === 'competitions' || key === 'honors'
+            ? <textarea name={key} rows={2} maxLength={1200} placeholder={key === 'honors' ? '国家奖学金、校级优秀毕业生、三好学生等' : undefined} />
+            : <input name={key} maxLength={120} />}
         </label>)}
       </div></fieldset>
       <ErrorLine error={error} />

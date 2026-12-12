@@ -19,4 +19,7 @@ export type Post = Entry & Record<(typeof tipFields)[number][0], string> & {
 export type FeedPost = Post & { author: Person };
 export type Shortlist = Entry & { college: string; note: string };
 export type ShortlistEntry = Shortlist & { author: Person };
-export type SiteConfig = { questionnaireUrl: string; contactEmail: string; repositoryUrl: string; donateEnabled: boolean };
+export type SiteConfig = {
+  experienceFormUrl: string; shortlistFormUrl: string;
+  contactEmail: string; repositoryUrl: string; donateEnabled: boolean;
+};

@@ -65,7 +65,11 @@ function readSite(): SiteConfig {
   if (repositoryUrl && !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(repositoryUrl)) return invalid(where, 'repositoryUrl 需要 GitHub 仓库主页地址');
   if (contactEmail && !/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(contactEmail)) return invalid(where, 'contactEmail 格式无效');
   if (typeof row.donateEnabled !== 'boolean') return invalid(where, 'donateEnabled 需要 true 或 false');
-  return { repositoryUrl, contactEmail, questionnaireUrl: webLink(field(row, 'questionnaireUrl', where, false), where), donateEnabled: row.donateEnabled };
+  return {
+    repositoryUrl, contactEmail, donateEnabled: row.donateEnabled,
+    experienceFormUrl: webLink(field(row, 'experienceFormUrl', where, false), where),
+    shortlistFormUrl: webLink(field(row, 'shortlistFormUrl', where, false), where),
+  };
 }
 
 export const site = readSite();

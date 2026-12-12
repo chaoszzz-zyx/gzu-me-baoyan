@@ -30,9 +30,10 @@ export function ShortlistSection({ records, register }: {
           {author.ranking && <strong className="rank-capsule" aria-label={'专业排名 ' + author.ranking}>{author.ranking}</strong>}
         </div>
         <div className="shortlist-meta"><span className="chip">{record.year} · {record.batch}</span>{record.college && <span>{record.college}</span>}</div>
-        {(author.research || author.competitions) && <div className="shortlist-summaries">
+        {(author.research || author.competitions || author.honors) && <div className="shortlist-summaries">
           {author.research && <p className="shortlist-summary" title={author.research}><strong>科研</strong> {author.research}</p>}
           {author.competitions && <p className="shortlist-summary" title={author.competitions}><strong>竞赛</strong> {author.competitions}</p>}
+          {author.honors && <p className="shortlist-summary" title={author.honors}><strong>荣誉</strong> {author.honors}</p>}
         </div>}
         {record.note && <p className="shortlist-note">{record.note}</p>}
         <button className="text-button shortlist-background" type="button" onClick={() => setViewing(record.id)}>查看完整背景 <ArrowUpRight size={15} /></button>

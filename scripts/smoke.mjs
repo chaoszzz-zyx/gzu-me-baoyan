@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, readdir, stat } from 'node:fs/promises';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { previewServer } from './serve.mjs';
 
@@ -69,17 +69,33 @@ async function verify(basePath) {
     assert.doesNotMatch(html['/'], /<input\b|name="passphrase"|\/api\/gate/);
     assert.doesNotMatch(html['/home/'], /type="search"|审核后台|登录\s*\/\s*注册/);
     assert.ok(html['/home/'].includes('src="' + basePath + '/images/gzu-me-bg.jpg"'));
-    assert.match(html['/home/'], /最近上岸/);
+    const posts = JSON.parse(await readFile('content/posts.json', 'utf8'));
+    const shortlists = JSON.parse(await readFile('content/shortlists.json', 'utf8'));
+    assert.equal(html['/home/'].includes('class="recent-experience"'), posts.length > 0);
     assert.equal((html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"/g) ?? []).length, 174);
     assert.match(html['/majors/jizi/'], /仅看有内容/);
-    assert.match(html['/majors/jizi/'], /人入面/);
-    const zju = html['/majors/jizi/zju/'];
-    assert.match(zju, /id="post-zju-camp"/);
-    assert.match(zju, /考核流程/);
-    assert.match(zju, /id="shortlist-demo-shortlist-zju"/);
-    assert.ok(zju.includes('href="' + basePath + '/files/zju-interview-guide.pdf"'));
-    assert.ok(html['/majors/jizi/sjtu/'].includes('id="shortlist-demo-shortlist-sjtu"'));
-    assert.match(html['/contribute/'], /分享经验与入面信息/);
+    assert.equal(html['/majors/jizi/'].includes('人入面'), shortlists.some(item => item.major === 'jizi'));
+    for (const school of ['zju', 'sjtu']) {
+      const detail = html['/majors/jizi/' + school + '/'];
+      const matches = item => item.major === 'jizi' && item.university === school;
+      if (!posts.some(matches)) assert.ok(detail.includes('这个批次还没有经验分享'));
+      if (!shortlists.some(matches)) assert.ok(detail.includes('这个批次暂无入面未参营记录'));
+      for (const post of posts.filter(matches)) {
+        assert.ok(detail.includes('id="post-' + post.id + '"'));
+        assert.ok(detail.includes('考核流程'));
+      }
+      for (const record of shortlists.filter(matches)) assert.ok(detail.includes('id="shortlist-' + record.id + '"'));
+    }
+    const contribute = html['/contribute/'];
+    assert.ok(contribute.includes('分享经验与入面信息'));
+    for (const [title, url] of [
+      ['保研经验投稿（WPS 表单）', 'https://f.kdocs.cn/g/0slJDv4o/'],
+      ['入面信息投稿（WPS 表单）', 'https://f.kdocs.cn/g/pMaeU7c0/'],
+    ]) {
+      const card = contribute.match(/<a\b[^>]*>[\s\S]*?<\/a>/g)?.find(a => a.includes(title));
+      assert.ok(card?.includes('href="' + url + '"') && card.includes('target="_blank"') && card.includes('rel="noopener noreferrer"'), title);
+    }
+    assert.ok(/荣誉奖项[^]*?<textarea\b[^>]*name="honors"/.test(contribute), '荣誉奖项输入框');
 
     await Promise.all(Object.entries(assetChecks).map(async ([path, mime]) => {
       const response = await get(path);

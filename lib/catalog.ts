@@ -9,6 +9,7 @@ export const batches = ['冬令营', '夏令营', '预推免', '九推', '十推
 export const backgroundFields = [
   ['destination', '保研院校及学院'], ['graduate_major', '保研专业'], ['undergrad_major', '本科专业'],
   ['ranking', '专业排名'], ['research', '科研情况'], ['competitions', '竞赛情况'],
+  ['honors', '荣誉奖项'],
 ] as const;
 
 export const tipFields = [
