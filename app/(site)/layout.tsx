@@ -13,8 +13,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
     </nav></Topbar>
     <main className="main-content">{children}</main>
     <footer className="footer"><div className="wrap footer-inner">
-      <span>贵州大学机械工程学院保研经验开源共享站 · 薪火相传</span>
-      <NavLink href="/">重温雪景封面</NavLink>
+      <span>贵州大学机械工程学院保研经验开源共享站</span>
+      <NavLink href="/">返回欢迎页</NavLink>
     </div></footer>
   </div>;
 }
