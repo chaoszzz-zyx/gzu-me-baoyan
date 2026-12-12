@@ -79,7 +79,7 @@ async function verify(basePath) {
     assert.match(zju, /id="shortlist-demo-shortlist-zju"/);
     assert.ok(zju.includes('href="' + basePath + '/files/zju-interview-guide.pdf"'));
     assert.ok(html['/majors/jizi/sjtu/'].includes('id="shortlist-demo-shortlist-sjtu"'));
-    assert.match(html['/contribute/'], /分享经验与登记入面/);
+    assert.match(html['/contribute/'], /分享经验与入面信息/);
 
     await Promise.all(Object.entries(assetChecks).map(async ([path, mime]) => {
       const response = await get(path);

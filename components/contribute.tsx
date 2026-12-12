@@ -116,7 +116,7 @@ function ContributionForm({ initialTab, initialMajor, initialUniversity, year }:
       <button type="button" className={'pill' + (tab === 'post' ? ' active' : '')} aria-pressed={tab === 'post'}
         onClick={() => { setTab('post'); setError(''); setOutput(undefined); }}>分享面试经验贴</button>
       <button type="button" className={'pill' + (tab === 'shortlist' ? ' active' : '')} aria-pressed={tab === 'shortlist'}
-        onClick={() => { setTab('shortlist'); setError(''); setOutput(undefined); }}>登记入面未参营</button>
+        onClick={() => { setTab('shortlist'); setError(''); setOutput(undefined); }}>入面信息</button>
     </SlidingTabs>
     <form className="fields" onSubmit={generate} onChange={() => { setError(''); if (output) setOutput(undefined); }}>
       <fieldset><legend>目标院校</legend>

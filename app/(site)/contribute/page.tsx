@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronRight, ClipboardList, GitPullRequest, Mail } from 
 import { ContributionFormFromUrl } from '@/components/contribute';
 import { site } from '@/lib/content';
 
-export const metadata = { title: '分享经验与登记入面' };
+export const metadata = { title: '分享经验与入面信息' };
 
 export default function ContributePage() {
   const channels = [
@@ -13,8 +13,8 @@ export default function ContributePage() {
     { title: 'GitHub 共建', href: site.repositoryUrl, icon: GitPullRequest, hint: '在仓库发 Issue 或提交 Pull Request。' },
   ].filter(({ href }) => href);
   return <div className="wrap page contribute-page">
-    <nav className="breadcrumb" aria-label="面包屑"><Link href="/home/">首页</Link><ChevronRight size={14} /><span>分享经验 / 登记入面</span></nav>
-    <div className="page-heading"><h1>分享经验与登记入面</h1><p>把你的面试经历或入面背景整理成可直接转发的投稿。</p></div>
+    <nav className="breadcrumb" aria-label="面包屑"><Link href="/home/">首页</Link><ChevronRight size={14} /><span>分享经验 / 入面信息</span></nav>
+    <div className="page-heading"><h1>分享经验与入面信息</h1><p>把你的面试经历或入面背景整理成可直接转发的投稿。</p></div>
     <div className="contribute-layout">
       <Suspense fallback={<div className="form-panel" role="status">正在加载投稿表单…</div>}>
         <ContributionFormFromUrl year={new Date().getFullYear()} />
