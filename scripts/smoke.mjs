@@ -88,14 +88,25 @@ async function verify(basePath) {
     }
     const contribute = html['/contribute/'];
     assert.ok(contribute.includes('分享经验与入面信息'));
-    for (const [title, url] of [
-      ['保研经验投稿（WPS 表单）', 'https://f.kdocs.cn/g/0slJDv4o/'],
-      ['入面信息投稿（WPS 表单）', 'https://f.kdocs.cn/g/pMaeU7c0/'],
-    ]) {
-      const card = contribute.match(/<a\b[^>]*>[\s\S]*?<\/a>/g)?.find(a => a.includes(title));
-      assert.ok(card?.includes('href="' + url + '"') && card.includes('target="_blank"') && card.includes('rel="noopener noreferrer"'), title);
+    assert.ok(!/<form\b|<textarea\b|投稿内容生成器|复制 JSON|contribute-editor/.test(contribute));
+    const experienceUrl = 'https://f.kdocs.cn/g/0slJDv4o/';
+    const shortlistUrl = 'https://f.kdocs.cn/g/pMaeU7c0/';
+    function checkFormLink(page, title, url) {
+      const link = page.match(/<a\b[^>]*>[\s\S]*?<\/a>/g)?.find(a => a.includes(title) && a.includes('href="' + url + '"'));
+      assert.ok(link?.includes('target="_blank"') && link.includes('rel="noopener noreferrer"'), title);
+      return link;
     }
-    assert.ok(/荣誉奖项[^]*?<textarea\b[^>]*name="honors"/.test(contribute), '荣誉奖项输入框');
+    for (const [title, url] of [['保研经验投稿', experienceUrl], ['入面信息投稿', shortlistUrl]]) {
+      const card = checkFormLink(contribute, title, url);
+      assert.ok(card.includes('打开 WPS 表单') && card.includes('class="contribute-card"'));
+    }
+    for (const path of pages.filter(path => /^\/majors\/jizi\/[^/]+\/$/.test(path))) {
+      const detail = html[path];
+      assert.ok(detail.includes('href="' + basePath + '/contribute/"'), '顶栏投稿入口');
+      checkFormLink(detail, '分享该校经验', experienceUrl);
+      checkFormLink(detail, '分享入面信息', shortlistUrl);
+      if (detail.includes('这个批次还没有经验分享')) checkFormLink(detail, '分享经验', experienceUrl);
+    }
 
     await Promise.all(Object.entries(assetChecks).map(async ([path, mime]) => {
       const response = await get(path);

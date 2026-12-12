@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { ContributionLink } from './contribution-link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowUpRight, Bookmark, Bus, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CloudDownload, Copy, DoorOpen, Download, FileText, Heart, Hotel, Image, Lightbulb, MessageSquareText, Paperclip } from 'lucide-react';
 import { batches, tipFields, type University } from '@/lib/catalog';
@@ -190,6 +190,6 @@ export function ExperienceFeed({ posts, shortlists, submit, register, school, lo
     </div>
     <ShortlistSection records={visibleShortlists} register={register} />
     {visible.length ? visible.map((post) => <Experience key={post.id} post={post} />)
-      : <div className="empty"><ClipboardList size={31} /><h2>这个批次还没有经验分享</h2><Link href={submit} className="button button-primary">分享经验</Link></div>}
+      : <div className="empty"><ClipboardList size={31} /><h2>这个批次还没有经验分享</h2><ContributionLink href={submit} className="button button-primary">分享经验</ContributionLink></div>}
   </div>;
 }

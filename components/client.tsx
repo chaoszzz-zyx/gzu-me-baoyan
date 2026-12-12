@@ -3,10 +3,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
-export function ErrorLine({ error }: { error: string }) {
-  return error ? <p className="error-line" role="alert">{error}</p> : null;
-}
-
 export function Modal({ title, children, close, wide, className = '' }: { title: string; children: ReactNode; close?: () => void; wide?: boolean; className?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { ContributionLink } from './contribution-link';
 import { ArrowUpRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { ShortlistEntry } from '@/lib/models';
@@ -16,7 +16,7 @@ export function ShortlistSection({ records, register }: {
     <div className="shortlist-heading">
       <div><h2 id="shortlists-heading">入营门槛参考 · 入面未参营</h2>
         <p>{records.length ? '同学自报的入面背景，供申请时参考。' : '这个批次暂无入面未参营记录。'}</p></div>
-      <Link href={register} className="button button-outline shortlist-register"><Plus size={16} aria-hidden="true" />分享入面信息</Link>
+      <ContributionLink href={register} className="button button-outline shortlist-register"><Plus size={16} aria-hidden="true" />分享入面信息</ContributionLink>
     </div>
     {!!records.length && <div className="shortlist-grid">{records.map((record) => {
       const { author } = record;
