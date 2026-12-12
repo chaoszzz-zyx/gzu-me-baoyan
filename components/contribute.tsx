@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState, type FormEvent } from 'react';
 import { backgroundFields, batches, findMajor, findUniversity, majors, tipFields } from '@/lib/catalog';
 import { copyText } from '@/lib/clipboard';
-import { identityLabels, type Attachment, type Person, type Post, type Shortlist } from '@/lib/models';
+import type { Attachment, Person, Post, Shortlist } from '@/lib/models';
 import { ErrorLine } from './client';
 import { SlidingTabs, toast } from './motion';
 import { UniversityPicker } from './university-picker';
@@ -81,20 +81,18 @@ function ContributionForm({ initialTab, initialMajor, initialUniversity, year, f
     setError('');
     contributionId.current ??= typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Date.now().toString(36);
     const id = contributionId.current;
-    const selectedIdentity = read('identity');
-    const identity = selectedIdentity === 'admitted' || selectedIdentity === 'preparing' ? selectedIdentity : '';
     const author: Person = {
-      id: 'author-' + id, name: read('name'), grade: read('grade'), avatar: 'teal', identity,
+      id: 'author-' + id, name: read('name'), grade: read('grade'), avatar: 'teal',
       ...Object.fromEntries(backgroundFields.map(([key]) => [key, read(key)])) as Pick<Person, (typeof backgroundFields)[number][0]>,
     };
     const batch = batches.find((value) => value === read('batch')) ?? '夏令营';
     const entry = { id: tab + '-' + id, authorId: author.id, major: read('major'), university: target.id, batch, year: Number(read('year')) };
-    const title = tab === 'post' ? '面试经验投稿' : '入面未参营登记';
+    const title = tab === 'post' ? '面试经验投稿' : '入面信息投稿';
     let bundle: { author: Person; post: Post } | { author: Person; shortlist: Shortlist };
     const body = ['# ' + title + ' · ' + target.name,
       findMajor(entry.major)?.name + ' · ' + entry.year + ' · ' + batch,
       '## 作者背景',
-      [author.name, author.grade, identity && identityLabels[identity]].filter(Boolean).join(' · '),
+      [author.name, author.grade].filter(Boolean).join(' · '),
       backgroundFields.map(([key, label]) => '- ' + label + '：' + (author[key] || '未填写')).join('\n')];
     if (tab === 'post') {
       const date = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
@@ -159,7 +157,6 @@ function ContributionForm({ initialTab, initialMajor, initialUniversity, year, f
       <fieldset><legend>作者背景卡</legend><div className="field-grid">
         <label>显示名<input name="name" maxLength={40} required placeholder="可使用昵称" /></label>
         <label>年级<input name="grade" maxLength={20} placeholder="如 2022 级" /></label>
-        <label>当前身份<select name="identity"><option value="">暂不填写</option><option value="admitted">已上岸</option><option value="preparing">努力中</option></select></label>
         {backgroundFields.map(([key, label]) => <label key={key}>{label}
           {key === 'honors' && <small> 选填</small>}
           {key === 'research' || key === 'competitions' || key === 'honors'

@@ -76,12 +76,10 @@ export const site = readSite();
 
 const authors = readList<Person>('authors.json', rawAuthors, (row, where, id) => {
   const avatar = avatars.find((value) => value === row.avatar) ?? 'teal';
-  const identity = field(row, 'identity', where, false);
-  if (identity !== '' && identity !== 'admitted' && identity !== 'preparing') return invalid(where, 'identity 需要 admitted、preparing 或空字符串');
   const photo = field(row, 'photo', where, false);
   if (photo) localFile(photo, where);
   return {
-    id, avatar, identity, photo: photo || undefined, name: field(row, 'name', where), grade: field(row, 'grade', where, false),
+    id, avatar, photo: photo || undefined, name: field(row, 'name', where), grade: field(row, 'grade', where, false),
     ...Object.fromEntries(backgroundFields.map(([key]) => [key, field(row, key, where, false)])) as Pick<Person, (typeof backgroundFields)[number][0]>,
   };
 });

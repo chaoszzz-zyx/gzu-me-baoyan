@@ -1,11 +1,9 @@
 import type { backgroundFields, batches, tipFields } from './catalog';
 
 export type Background = Record<(typeof backgroundFields)[number][0], string>;
-export const identityLabels = { admitted: '已上岸', preparing: '努力中' } as const;
-export type Identity = keyof typeof identityLabels;
 export const avatars = ['teal', 'blue', 'rose', 'amber', 'violet'] as const;
 export type Person = Background & {
-  id: string; name: string; grade: string; avatar: (typeof avatars)[number]; identity: Identity | ''; photo?: string;
+  id: string; name: string; grade: string; avatar: (typeof avatars)[number]; photo?: string;
 };
 
 export type Batch = (typeof batches)[number];

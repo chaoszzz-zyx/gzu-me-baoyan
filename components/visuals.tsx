@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Landmark } from 'lucide-react';
 import { backgroundFields, universityTierLabels, type University } from '@/lib/catalog';
-import { identityLabels, type Person } from '@/lib/models';
+import type { Person } from '@/lib/models';
 import { withBasePath } from '@/lib/paths';
 
 export function Avatar({ person, size = 42 }: { person: Person; size?: number }) {
@@ -12,7 +12,6 @@ export function Avatar({ person, size = 42 }: { person: Person; size?: number })
 
 export function BackgroundInfo({ author }: { author: Person }) {
   return <div className="background-card"><div className="person-summary"><Avatar person={author} size={54} /><div><strong>{author.name}</strong><p>{author.grade || '贵州大学机械工程学院'}</p></div>
-    {author.identity && <span className={author.identity === 'admitted' ? 'identity-seal' : 'identity-preparing'}>{identityLabels[author.identity]}</span>}
   </div>
     <dl className="background-fields">
       {backgroundFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>
