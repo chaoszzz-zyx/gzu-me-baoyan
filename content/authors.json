@@ -1,2 +1,26 @@
 [
+  {
+    "name": "白熊",
+    "grade": "四年级",
+    "destination": "湖南大学机械与运载工程学院",
+    "graduate_major": "0855机械",
+    "undergrad_major": "新能源与智能车辆",
+    "ranking": "5/78",
+    "research": "",
+    "competitions": "",
+    "honors": "",
+    "id": "author-e53896204156162785a086f6"
+  },
+  {
+    "name": "笨蛋吸血鬼喵",
+    "grade": "四年级",
+    "destination": "南航机械工程学院",
+    "graduate_major": "085500机械工程",
+    "undergrad_major": "智能制造",
+    "ranking": "13/155",
+    "research": "无",
+    "competitions": "无",
+    "honors": "无",
+    "id": "author-d4ce6bd32272395fbb5da8ab"
+  }
 ]
