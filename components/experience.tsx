@@ -103,7 +103,7 @@ function AttachmentList({ files }: { files: Attachment[] }) {
   }, [index, count]);
   if (!files.length) return null;
   const shift = (amount: number) => setIndex((value) => ((value ?? 0) + amount + count) % count);
-  return <section className="attachments"><h3><Paperclip size={17} />复试资料与配图</h3>
+  return <section className="attachments"><h3><Paperclip size={17} />复试资料</h3>
     <div className="attachment-grid">{files.map((file, position) => {
       const key = position + ':' + file.name;
       if (file.type === 'cloud') return <div className="download-card cloud-card" key={key}>
