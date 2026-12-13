@@ -13,7 +13,8 @@
     "other_tip": "",
     "date": "2026-12-13",
     "attachments": [],
-    "authorId": "author-e53896204156162785a086f6"
+    "authorId": "author-e53896204156162785a086f6",
+    "sourceId": "20261213002627486300770"
   },
   {
     "id": "post-828c4036bb5c76888f5dbd83",
@@ -29,23 +30,8 @@
     "other_tip": "",
     "date": "2026-12-13",
     "attachments": [],
-    "authorId": "author-d4ce6bd32272395fbb5da8ab"
-  },
-  {
-    "id": "post-aa2de9e35813932c5be3fe77",
-    "major": "jizi",
-    "university": "zju",
-    "batch": "十推",
-    "year": 2023,
-    "process": "线下面试\n面试内容包括申请人个人自述、英语考核和专家提问环节，面试时间每生不少于20分钟。个人自述要求不多于5分钟（直博生不多于8分钟），可包括个人经历、学习工作或科研业绩、攻读硕士/博士研究计划、个人专长等，可结合PPT汇报。",
-    "interview": "科研：\n1.具体到仿真设置，如网格划分\n2.算法解释\n\n竞赛无\n\n专业知识：（针对上90科目）\n1.塑性材料和脆性材料的区别\n2.采样定理\n3.电路相关问题\n…",
-    "transport": "",
-    "hotel": "",
-    "entrance": "打车可直接进校（展示预约码即可，入面后老师会帮忙预约）",
-    "other_tip": "",
-    "date": "2026-12-13",
-    "attachments": [],
-    "authorId": "author-da8e85eb8a0844ba02a3bbe1"
+    "authorId": "author-d4ce6bd32272395fbb5da8ab",
+    "sourceId": "20261213100332155486618"
   },
   {
     "id": "post-0ef4da0dbc0e2f42e2ca46a6",
@@ -61,6 +47,7 @@
     "other_tip": "",
     "date": "2026-12-13",
     "attachments": [],
-    "authorId": "author-da8e85eb8a0844ba02a3bbe1"
+    "authorId": "author-da8e85eb8a0844ba02a3bbe1",
+    "sourceId": "20261213122303942381949"
   }
 ]

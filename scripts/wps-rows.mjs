@@ -29,6 +29,7 @@ export async function sheets(file) {
 
 // Only explicitly recognized columns may become public content.
 const columns = {
+  sourceId: /^填写id$|^记录id$|^提交id$/,
   status: /审核状态|是否通过|审核结果|^状态/,
   date: /提交时间|提交日期|填表时间/,
   type: /投稿类型|投稿类别|信息类型/,
@@ -60,7 +61,7 @@ const columns = {
 
 function column(header, hasPublicName = false) {
   const label = norm(header).replace(/^[*#\d.、()题:]+/, '').replace(/\*+$/, '');
-  if (/^(提交人|序号|ip|提交者|填表人|手机号|联系方式|邮箱|填写id|答题时间)/.test(label)) return;
+  if (/^(提交人|序号|ip|提交者|填表人|手机号|联系方式|邮箱|答题时间)/.test(label)) return;
   if (hasPublicName && label === '昵称') return;
   const short = label.split(/[(:]/)[0];
   const entries = Object.entries(columns);
@@ -158,7 +159,7 @@ function convert(row, headers) {
     college: [inferredCollege, row.college].filter(Boolean).join(' · '),
     note: row.note || row.other_tip || '',
   };
-  return { author, type: isPost ? 'posts' : 'shortlists', entry: { major, university, batch, year, ...details } };
+  return { author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '', entry: { major, university, batch, year, ...details } };
 }
 
 export function processSheet(data, accept, skip, warn = () => {}) {

@@ -31,18 +31,28 @@ function slotKey(item) {
   return hash([item.authorId, item.major, item.university, item.batch, item.year]);
 }
 
-function mergeEntry(existing, incoming, type) {
+function contentKey(item) {
+  const details = 'process' in item ? [item.process, item.interview] : [item.college, item.note];
+  if (!details.some(v => norm(v))) return '';
+  return hash([item.authorId, item.university, ...details.map(norm)]);
+}
+
+function mergeEntry(existing, incoming, type, sourceId) {
   let changed = false;
   const fields = type === 'posts'
-    ? ['process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
-    : ['college', 'note'];
+    ? ['major', 'university', 'batch', 'year', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
+    : ['major', 'university', 'batch', 'year', 'college', 'note'];
   for (const key of fields) {
-    const prev = existing[key] || '';
-    const next = incoming[key] || '';
+    const prev = existing[key] ?? '';
+    const next = incoming[key] ?? '';
     if (prev !== next) {
       existing[key] = next;
       changed = true;
     }
+  }
+  if (sourceId && existing.sourceId !== sourceId) {
+    existing.sourceId = sourceId;
+    changed = true;
   }
   if (type === 'posts') {
     const localFiles = (existing.attachments || []).filter(a => a.type !== 'cloud');
@@ -110,11 +120,19 @@ function importRows(content, rows) {
   const profiles = mergeProfiles(content.authors, rows);
   const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
   const initialIds = { posts: new Set(content.posts.map(p => p.id)), shortlists: new Set(content.shortlists.map(s => s.id)) };
+  const bySource = {
+    posts: new Map(content.posts.filter(p => p.sourceId).map(p => [p.sourceId, p])),
+    shortlists: new Map(content.shortlists.filter(s => s.sourceId).map(s => [s.sourceId, s])),
+  };
   const bySlot = {
     posts: new Map(content.posts.map(p => [slotKey(p), p])),
     shortlists: new Map(content.shortlists.map(s => [slotKey(s), s])),
   };
-  for (const { author, type, entry, skip } of rows) {
+  const byContent = {
+    posts: new Map(content.posts.map(p => [contentKey(p), p]).filter(([k]) => k)),
+    shortlists: new Map(content.shortlists.map(s => [contentKey(s), s]).filter(([k]) => k)),
+  };
+  for (const { author, type, sourceId, entry, skip } of rows) {
     const group = profiles.get(author);
     if (!group) { skip('存在多位同名作者，请补充年级和本科专业'); continue; }
     const { person, original } = group;
@@ -135,17 +153,32 @@ function importRows(content, rows) {
     }
     entry.authorId = person.id;
     const slot = slotKey(entry);
-    const existing = bySlot[type].get(slot);
+    const cKey = contentKey(entry);
+    const existing = (sourceId && bySource[type].get(sourceId))
+      || bySlot[type].get(slot)
+      || (cKey && byContent[type].get(cKey));
     if (existing) {
-      if (mergeEntry(existing, entry, type)) {
+      const oldSlot = slotKey(existing);
+      const oldCKey = contentKey(existing);
+      if (mergeEntry(existing, entry, type, sourceId)) {
+        if (oldSlot !== slotKey(existing)) { bySlot[type].delete(oldSlot); bySlot[type].set(slotKey(existing), existing); }
+        if (oldCKey && oldCKey !== contentKey(existing)) byContent[type].delete(oldCKey);
+        if (contentKey(existing)) byContent[type].set(contentKey(existing), existing);
+        if (sourceId) bySource[type].set(sourceId, existing);
         if (initialIds[type].has(existing.id)) updated[type].add(existing.id);
       } else {
         skip('已导入，跳过重复记录');
       }
       continue;
     }
-    const created = { id: (type === 'posts' ? 'post-' : 'shortlist-') + fingerprint(entry), ...entry };
+    const created = {
+      id: (type === 'posts' ? 'post-' : 'shortlist-') + fingerprint(entry),
+      ...(sourceId ? { sourceId } : {}),
+      ...entry,
+    };
+    if (sourceId) bySource[type].set(sourceId, created);
     bySlot[type].set(slot, created);
+    if (cKey) byContent[type].set(cKey, created);
     content[type].push(created);
   }
   return updated;
