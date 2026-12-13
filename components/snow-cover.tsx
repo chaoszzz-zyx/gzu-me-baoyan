@@ -232,6 +232,6 @@ export function SnowCover({ background }: { background: string }) {
         timer.current = setTimeout(() => router.push('/home/'), transitionMs);
       }}>点击进入经验站 <ArrowRight size={17} aria-hidden="true" /></Link>
     </div>
-    <footer className="cover-footer">贵州大学机械工程学院</footer>
+    <footer className="cover-footer">贵大机械学子自发共建 · 公益保研分享站</footer>
   </main>;
 }

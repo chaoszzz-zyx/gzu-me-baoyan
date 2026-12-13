@@ -11,7 +11,7 @@ export function Avatar({ person, size = 42 }: { person: Person; size?: number })
 }
 
 export function BackgroundInfo({ author }: { author: Person }) {
-  return <div className="background-card"><div className="person-summary"><Avatar person={author} size={54} /><div><strong>{author.name}</strong><p>{author.grade || '贵州大学机械工程学院'}</p></div>
+  return <div className="background-card"><div className="person-summary"><Avatar person={author} size={54} /><div><strong>{author.name}</strong><p>{author.grade || '贵大机械校友'}</p></div>
   </div>
     <dl className="background-fields">
       {backgroundFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>

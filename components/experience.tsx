@@ -143,7 +143,7 @@ function AttachmentList({ files }: { files: Attachment[] }) {
 type PostFrameData = PostContent & { author: Person; year: number; batch: string; date: string };
 function PostFrame({ post, id, onAuthor, children, footer }: { post: PostFrameData; id?: string; onAuthor?: () => void; children?: ReactNode; footer?: ReactNode }) {
   const author = <><Avatar person={post.author} size={46} /><span><strong>{post.author.name}</strong>
-    <small>{[post.author.grade, post.author.undergrad_major].filter(Boolean).join(' · ') || '贵州大学机械工程学院'}</small></span></>;
+    <small>{[post.author.grade, post.author.undergrad_major].filter(Boolean).join(' · ') || '贵大机械校友'}</small></span></>;
   return <article className="post" id={id}>
     <header className="post-header">{onAuthor ? <button type="button" className="author-button" onClick={onAuthor}
       aria-label={'查看' + post.author.name + '的保研背景'}>{author}</button> : <div className="author-button">{author}</div>}

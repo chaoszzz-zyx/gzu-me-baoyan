@@ -14,11 +14,11 @@ export default function HomePage() {
   const counts = countPosts();
   const photo = imageSource('gzu-me-bg');
   return <div className="wrap home">
-    <HeroScene className="home-hero" label="贵州大学机械工程学院">
+    <HeroScene className="home-hero" label="贵大机械学子自发共建保研经验分享站">
       {photo ? <img className="hero-image" src={withBasePath(photo)} alt="" fetchPriority="high" /> : <Architecture />}
       <div className="hero-shade" />
       <div className="hero-body">
-        <h1><span className="hero-kicker"><i aria-hidden="true" />贵州大学机械工程学院<span className="sr-only"> · </span></span>保研经验<span className="hero-highlight">分享</span></h1>
+        <h1><span className="hero-kicker"><i aria-hidden="true" />贵大机械学子自发共建<span className="sr-only"> · </span></span>保研经验<span className="hero-highlight">分享</span></h1>
         <p className="hero-motto"><span className="sr-only">{motto}</span><span className="ink-motto" aria-hidden="true">
           {Array.from(motto, (letter, index) => <i key={index} style={{ '--i': index } as CSSProperties}>{letter === ' ' ? '\u00a0' : letter}</i>)}
         </span></p>
