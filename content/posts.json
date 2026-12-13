@@ -37,7 +37,7 @@
     "id": "post-0ef4da0dbc0e2f42e2ca46a6",
     "major": "jizi",
     "university": "zju",
-    "batch": "预推免",
+    "batch": "十推",
     "year": 2023,
     "process": "线下面试\n面试内容包括申请人个人自述、英语考核和专家提问环节，面试时间每生不少于20分钟。个人自述要求不多于5分钟（直博生不多于8分钟），可包括个人经历、学习工作或科研业绩、攻读硕士/博士研究计划、个人专长等，可结合PPT汇报。",
     "interview": "科研：\n1.具体到仿真设置，如网格划分\n2.算法解释\n\n竞赛无\n\n专业知识：（针对上90科目）\n1.塑性材料和脆性材料的区别\n2.采样定理\n3.电路相关问题\n…",
@@ -49,5 +49,39 @@
     "attachments": [],
     "authorId": "author-da8e85eb8a0844ba02a3bbe1",
     "sourceId": "20261213122303942381949"
+  },
+  {
+    "id": "post-4d7db03aaca2ea12ab4f5ef7",
+    "sourceId": "20261213150038723636719",
+    "major": "jizi",
+    "university": "nwpu",
+    "batch": "预推免",
+    "year": 2026,
+    "process": "腾讯会议，英文自我介绍，个人展示PPT，老师问答。大概15分钟左右",
+    "interview": "个人PPT挑一些问题大致问一下",
+    "transport": "线上",
+    "hotel": "线上",
+    "entrance": "线上",
+    "other_tip": "若换导师，提前和之前找的导师说明情况，以免浪费名额，可以不说去向",
+    "date": "2026-12-13",
+    "attachments": [],
+    "authorId": "author-3f1a71a4a563cadee0f0a3ac"
+  },
+  {
+    "id": "post-b39648e7c811c9ca4fb02a68",
+    "sourceId": "20261213153543576908098",
+    "major": "jizi",
+    "university": "xjtu",
+    "batch": "预推免",
+    "year": 2026,
+    "process": "8-15分钟线上面试（腾讯会议）",
+    "interview": "以PPT和简历上的项目内容提问为主，其余问题如下\n1.对AI的使用情况（用过哪些AI）、如果限制AI的使用你会怎么做（无AI会对你产生哪些影响）\n2.说出你参与的科研、竞赛过程中的一段经历",
+    "transport": "",
+    "hotel": "",
+    "entrance": "",
+    "other_tip": "",
+    "date": "2026-12-13",
+    "attachments": [],
+    "authorId": "author-b87cd8dfad75ad18c63b370d"
   }
 ]
