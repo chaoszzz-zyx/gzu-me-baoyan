@@ -45,6 +45,14 @@ test('年级和班级表头均清除占位符并解析班号', () => {
   }
 });
 
+test('双一流分组支持深圳大学和南方科技大学的全称及简称', () => {
+  const schools = [];
+  const rows = ['深圳大学', '深大', '南方科技大学', '南科大'].map(name => ['小林', name, '夏令营', 2026]);
+  processSheet([['昵称', '目标高校', '批次', '年份'], ...rows],
+    row => schools.push(row.entry.university), (_, reason) => assert.fail(reason));
+  assert.deepEqual(schools, ['szu', 'szu', 'sustech', 'sustech']);
+});
+
 // Construct a real OOXML workbook. Text uses shared strings except the nickname
 // (inlineStr). The submission timestamp is a numeric cell with a date style.
 function workbook(rows) {

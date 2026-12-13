@@ -19,12 +19,18 @@ export const tipFields = [
 ] as const;
 
 export type University = {
-  id: string; name: string; aliases: string[]; province: string; color: string; tier: '985' | '211' | 'ucas' | 'institute';
+  id: string; name: string; aliases: string[]; province: string; color: string; tier: '985' | '211' | 'double-first-class' | 'ucas' | 'institute';
   rank: number | null; referenceRank: boolean;
   admissions?: 'ustc';
 };
 
-export const universityTierLabels = { '985': '985', '211': '211', ucas: '国科大', institute: '科研院所' } as const satisfies Record<University['tier'], string>;
+export const universityTierLabels = {
+  '985': '985',
+  '211': '211',
+  'double-first-class': '双一流',
+  ucas: '国科大',
+  institute: '科研院所',
+} as const satisfies Record<University['tier'], string>;
 
 // 2026 ShanghaiRanking BCUR. The final column is the main ranking, a single-subject
 // reference ranking (*), or no comparable rank (-). Baoding shares NCEPU's rank.
@@ -147,6 +153,40 @@ shzu|石河子大学|石大,石河子|新疆|006B46|135
 navy-med|海军军医大学|第二军医大学,二军大,海军军医|上海|005D91|-
 air-med|空军军医大学|第四军医大学,四军大,空军军医|陕西|005A9C|-`;
 
+// This selector also includes Shenzhen University. UCAS has its own tab.
+const doubleFirstClass = `sustech|南方科技大学|南科大,SUSTech|广东|006D77|30
+shanghaitech|上海科技大学|上科大,ShanghaiTech|上海|9A1D2E|47
+szu|深圳大学|深大,SZU|广东|9B1B48|66
+nbu|宁波大学|宁大,NBU|浙江|004EA2|78
+njupt|南京邮电大学|南邮,NJUPT|江苏|005BAA|82
+njfu|南京林业大学|南林,南林大,NJFU|江苏|006A4E|93
+henu|河南大学|河大,HENU|河南|004E98|95
+nuist|南京信息工程大学|南信大,NUIST|江苏|004B97|98
+cnu|首都师范大学|首师大,CNU|北京|004B8D|100
+sxu|山西大学|山西大,SXU|山西|005197|102
+scau|华南农业大学|华南农大,SCAU|广东|1F6F43|103
+xtu|湘潭大学|湘大,XTU|湖南|8B1D24|117
+swpu|西南石油大学|西南石大,SWPU|四川|004E9E|119
+cdut|成都理工大学|成理,成都理工,CDUT|四川|00569C|127
+tiangong|天津工业大学|天工大,天工,天津工大|天津|00529B|137
+shou|上海海洋大学|上海海大,SHOU|上海|005596|143
+pumc|北京协和医学院|协和医学院,协和,PUMC|北京|006341|16*
+njmu|南京医科大学|南医大,南京医大,NJMU|江苏|00529B|47*
+shutcm|上海中医药大学|上中医,SHUTCM|上海|00685B|68*
+njucm|南京中医药大学|南中医,NJUCM|江苏|00634B|94*
+gzucm|广州中医药大学|广中医,GZUCM|广东|006B4D|100*
+cfau|外交学院|CFAU|北京|004B8D|105*
+tjutcm|天津中医药大学|天中医,TJUTCM|天津|00685B|120*
+cdutcm|成都中医药大学|成中医,CDUTCM|四川|006341|121*
+sus|上海体育大学|上体,上海体院,上海体育学院,SUS|上海|00529B|131*
+ppsuc|中国人民公安大学|公大,公安大学,PPSUC|北京|003B73|139*
+gzhmu|广州医科大学|广医,广医大,GZHMU|广东|005596|140*
+cafa|中央美术学院|央美,CAFA|北京|8C1D24|-
+caa|中国美术学院|国美,CAA|浙江|8A2432|-
+ccmusic|中国音乐学院|国音,中国音院|北京|8C1D24|-
+shcmusic|上海音乐学院|上音,SHCM|上海|7C1E2E|-
+chntheatre|中央戏剧学院|中戏|北京|8C1D24|-`;
+
 function decode(source: string, tier: University['tier']): University[] {
   return source.split('\n').map((row) => {
     const [id, name, aliases, province, color, ranking] = row.split('|');
@@ -220,9 +260,14 @@ const ucasCampus: University = {
   province: '北京', color: '#205B65', tier: 'ucas', rank: null, referenceRank: false,
 };
 const pinyin = new Intl.Collator('zh-CN-u-co-pinyin');
-const rankedUniversities = [...decode(project985, '985'), ...decode(project211, '211')].sort((a, b) =>
-  (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) ||
-  Number(a.referenceRank) - Number(b.referenceRank) ||
+const rankGroup = (school: University) => school.rank === null ? 2 : school.referenceRank ? 1 : 0;
+const rankedUniversities = [
+  ...decode(project985, '985'),
+  ...decode(project211, '211'),
+  ...decode(doubleFirstClass, 'double-first-class'),
+].sort((a, b) =>
+  rankGroup(a) - rankGroup(b) ||
+  (a.rank ?? 0) - (b.rank ?? 0) ||
   pinyin.compare(a.name, b.name),
 );
 const institutes = casInstitutes.split('\n').map((row): University => {

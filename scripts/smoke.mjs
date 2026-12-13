@@ -8,9 +8,14 @@ import { previewServer } from './serve.mjs';
 const pages = [
   '/', '/home/', '/majors/jizi/', '/majors/chengxing/', '/majors/gongshe/',
   '/majors/jizi/zju/', '/majors/jizi/sjtu/', '/majors/jizi/calt/', '/majors/jizi/casic-10/', '/majors/jizi/cas-sia/',
+  '/majors/jizi/szu/', '/majors/jizi/sustech/',
   '/bookmarks/', '/contribute/',
 ];
 const assetChecks = {
+  '/images/universities/banners/szu.jpg': 'image/jpeg',
+  '/images/universities/banners/sustech.jpg': 'image/jpeg',
+  '/images/universities/logos/szu.png': 'image/png',
+  '/images/universities/logos/sustech.png': 'image/png',
   '/images/gate-snow-bg.jpg': 'image/jpeg',
   '/images/gzu-me-bg.jpg': 'image/jpeg',
   '/images/donate-wechat.png': 'image/png',
@@ -40,13 +45,13 @@ async function verify(basePath) {
   await Promise.all(majors.map(async (major) => {
     const folder = join('out', 'majors', major);
     const schools = (await readdir(folder, { withFileTypes: true })).filter((entry) => entry.isDirectory() && !entry.name.startsWith('__next.'));
-    assert.equal(schools.length, 174, major + ' exported schools');
+    assert.equal(schools.length, 206, major + ' exported schools');
     await Promise.all(schools.map(async ({ name }) => {
       assert.ok((await stat(join(folder, name, 'index.html'))).size > 0, major + '/' + name);
     }));
   }));
-  assert.equal((await readdir('out/images/universities/banners')).length, 172);
-  assert.equal((await readdir('out/images/universities/logos')).length, 168);
+  assert.equal((await readdir('out/images/universities/banners')).length, 204);
+  assert.equal((await readdir('out/images/universities/logos')).length, 200);
   await assert.rejects(access('out/.env.local'));
   await assert.rejects(access('out/data'));
   await assert.rejects(access('out/api'));
@@ -72,8 +77,17 @@ async function verify(basePath) {
     const posts = JSON.parse(await readFile('content/posts.json', 'utf8'));
     const shortlists = JSON.parse(await readFile('content/shortlists.json', 'utf8'));
     assert.equal(html['/home/'].includes('class="recent-experience"'), posts.length > 0);
-    assert.equal((html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"/g) ?? []).length, 174);
+    assert.equal((html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"/g) ?? []).length, 206);
     assert.match(html['/majors/jizi/'], /仅看有内容/);
+    assert.match(html['/majors/jizi/'], />211<\/button><button[^>]*class="pill"[^>]*>双一流<\/button>/);
+    const doubleFirstCards = (html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"[\s\S]*?<\/a>/g) ?? [])
+      .filter(card => card.includes('class="chip tier-double-first-class"'));
+    assert.deepEqual(doubleFirstCards.map(card => card.match(/data-school-crest="([^"]+)"/)?.[1]), [
+      'sustech', 'shanghaitech', 'szu', 'nbu', 'njupt', 'njfu', 'henu', 'nuist',
+      'cnu', 'sxu', 'scau', 'xtu', 'swpu', 'cdut', 'tiangong', 'shou',
+      'pumc', 'njmu', 'shutcm', 'njucm', 'gzucm', 'cfau', 'tjutcm', 'cdutcm', 'sus', 'ppsuc', 'gzhmu',
+      'shcmusic', 'caa', 'ccmusic', 'cafa', 'chntheatre',
+    ]);
     assert.equal(html['/majors/jizi/'].includes('人入面'), shortlists.some(item => item.major === 'jizi'));
     for (const school of ['zju', 'sjtu']) {
       const detail = html['/majors/jizi/' + school + '/'];
@@ -128,7 +142,7 @@ async function verify(basePath) {
     for (const removed of ['/api/auth/login', '/gate/', '/auth/', '/admin/', '/profile/', '/submit/', '/majors/jizi/unknown/']) {
       await (await get(removed, 404)).arrayBuffer();
     }
-    console.log('PASS: ' + (basePath || '/') + ' · 3 majors, 522 school routes, public files and static bundles');
+    console.log('PASS: ' + (basePath || '/') + ' · 3 majors, 618 school routes, public files and static bundles');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

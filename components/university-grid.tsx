@@ -8,7 +8,7 @@ import { withBasePath } from '@/lib/paths';
 import { Crest, UniversityTierBadge } from './visuals';
 import { reducedMotion, SlidingTabs, useReducedMotion } from './motion';
 
-const filters = ['all', '985', '211', 'ucas', 'institute', 'posted'] as const;
+const filters = ['all', '985', '211', 'double-first-class', 'ucas', 'institute', 'posted'] as const;
 const filterLabels = { all: '全部', ...universityTierLabels, posted: '仅看有内容' };
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -72,7 +72,7 @@ export function UniversityGrid({ major, schools, counts, shortlistCounts }: {
         <SlidingTabs className="pills" label="筛选高校" active={filter}>{filters.map((item) => <button key={item} type="button" className={'pill' + (filter === item ? ' active' : '')}
           aria-pressed={filter === item} onClick={() => setFilter(item)}>{filterLabels[item]}</button>)}</SlidingTabs>
         <p className="result-count" aria-live="polite">
-          {filter === 'ucas' || filter === 'institute' ? filterLabels[filter] + ' · ' : filter === 'posted' ? '' : '985 / 211 按 2026 软科排名 · '}共 <strong>{results.length}</strong> 个条目
+          {filter === 'ucas' || filter === 'institute' ? filterLabels[filter] + ' · ' : filter === 'posted' ? '' : '985 / 211 / 双一流按 2026 软科排名 · '}共 <strong>{results.length}</strong> 个条目
         </p>
       </div>
     </div>

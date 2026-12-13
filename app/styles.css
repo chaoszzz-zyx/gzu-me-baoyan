@@ -158,6 +158,7 @@ h1, h2, h3 { line-height: 1.25; }
 .university-foot .with-posts { color: #216852; font-weight: 700; }
 .tier-985 { background: #f6ebe0; color: #7b502c; border-color: #f2e3d4; }
 .tier-211 { background: #eaf0f6; color: #395b7a; border-color: #dfe8f1; }
+.chip.tier-double-first-class { background: #e6f2ec; color: #1f6048; border-color: #cde3d7; }
 .crest { flex: 0 0 auto; display: inline-grid; place-items: center; width: var(--crest-size); height: var(--crest-size); overflow: hidden; }
 .crest img, .crest svg { width: 100%; height: 100%; object-fit: contain; }
 .crest .crest-placeholder { width: 52%; height: 52%; }
