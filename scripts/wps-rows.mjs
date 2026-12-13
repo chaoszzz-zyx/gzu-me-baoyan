@@ -36,14 +36,14 @@ const columns = {
   grade: /年级|入学年份/,
   destination: /保研院校|保研去向|录取院校|最终去向|保研学校/,
   graduate_major: /保研专业|录取专业|研究生专业/,
+  major: /专业通道|专业类别|专业方向通道|^通道$|^专业$/,
   undergrad_major: /本科专业|本科所学专业/,
   ranking: /专业排名|专业名次|成绩排名|^排名/,
   research: /科研/,
   competitions: /竞赛|比赛经历/,
   honors: /荣誉|获奖情况|奖学金/,
-  major: /专业通道|专业类别|专业方向通道|^通道$|^专业$/,
-  college: /入面学院|入营学院|目标学院|学院或方向|学院\/方向|^学院$/,
-  university: /目标高校|目标院校|目标学校|目标大学|高校名称|院校名称|学校名称|入[面营]院校|入[面营]高校|研究所名称|^高校|^院校|^学校/,
+  university: /目标高校|目标院校|目标学校|目标大学|高校名称|院校名称|学校名称|入[面营]院校|入[面营]高校|入[面营]学校|研究所名称|^高校|^院校|^学校/,
+  college: /入面专业方向|入营专业方向|入面学院|入营学院|目标学院|学院或方向|学院\/方向|^学院$/,
   batch: /批次|推免阶段/,
   year: /年份|年度|^年$/,
   process: /考核流程|考核过程|面试流程|考核环节/,
@@ -58,23 +58,46 @@ const columns = {
   cloudUrl: /网盘|资料链接|分享链接|复试资料/,
 };
 
-function column(header) {
+function column(header, hasPublicName = false) {
   const label = norm(header).replace(/^[*#\d.、()题:]+/, '').replace(/\*+$/, '');
-  if (/^(提交人|序号|ip|提交者|填表人|手机号|联系方式|邮箱)/.test(label)) return;
+  if (/^(提交人|序号|ip|提交者|填表人|手机号|联系方式|邮箱|填写id|答题时间)/.test(label)) return;
+  if (hasPublicName && label === '昵称') return;
   const short = label.split(/[(:]/)[0];
   const entries = Object.entries(columns);
   return entries.find(([, pattern]) => pattern.test(short))?.[0]
     ?? entries.find(([, pattern]) => pattern.test(label))?.[0];
 }
 
-const schools = universities.map(u => ({ id: u.id, terms: [u.name, u.id, ...u.aliases].map(norm) }));
-function schoolId(value) {
-  const q = norm(value);
+const schools = universities.map(u => ({ id: u.id, terms: [u.name, u.id, ...u.aliases].map(norm).filter(Boolean) }));
+function resolveSchool(value) {
+  const raw = text(value);
+  const q = norm(raw);
   if (!q) throw Error('缺少目标高校');
   let found = schools.filter(s => s.terms.includes(q));
-  if (!found.length && q.length >= 2) found = schools.filter(s => s.terms.some(term => term.includes(q)));
-  if (found.length !== 1) throw Error(found.length ? '高校简称匹配多所院校，请填写全称' : '目标高校未匹配到目录，请核对名称');
-  return found[0].id;
+  if (found.length === 1) return { id: found[0].id, suffix: '' };
+  if (!found.length && q.length >= 2) {
+    found = schools.filter(s => s.terms.some(term => term.includes(q)));
+    if (found.length === 1) return { id: found[0].id, suffix: '' };
+  }
+  const pickLongest = (hits) => {
+    if (!hits.length) return null;
+    const maxLen = Math.max(...hits.map(h => h.term.length));
+    const best = hits.filter(h => h.term.length === maxLen);
+    const ids = [...new Set(best.map(h => h.id))];
+    return ids.length === 1 ? { id: ids[0], term: best[0].term } : null;
+  };
+  const prefixHits = schools.flatMap(s => s.terms.filter(term => term.length >= 2 && q.startsWith(term)).map(term => ({ id: s.id, term })));
+  const prefixMatch = pickLongest(prefixHits);
+  if (prefixMatch) {
+    const suffix = raw.trim().slice(prefixMatch.term.length).replace(/^[\s\-—·、,，;；:：/]+/, '').trim();
+    const otherSchool = suffix && /[、,，;；|\n]/.test(raw) && schools.some(s => s.id !== prefixMatch.id && s.terms.some(t => t.length >= 2 && norm(suffix).includes(t)));
+    if (otherSchool) throw Error('单元格包含多所院校，请每行仅填写一所');
+    return { id: prefixMatch.id, suffix };
+  }
+  const innerHits = schools.flatMap(s => s.terms.filter(term => term.length >= 3 && q.includes(term)).map(term => ({ id: s.id, term })));
+  const innerMatch = pickLongest(innerHits);
+  if (innerMatch) return { id: innerMatch.id, suffix: '' };
+  throw Error(found.length ? '高校简称匹配多所院校，请填写全称' : '目标高校未匹配到目录，请核对名称');
 }
 
 function choose(value, options, label) {
@@ -118,7 +141,7 @@ function convert(row, headers) {
     (headers.includes('process') || headers.includes('interview')) && !row.college && !row.note);
   if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
   const major = row.major ? majorId(row.major) : '';
-  const university = schoolId(row.university);
+  const { id: university, suffix: inferredCollege } = resolveSchool(row.university);
   const batch = choose(row.batch, {
     冬令营: /冬令营/, 夏令营: /夏令营/, 预推免: /预推免/, 九推: /九推|9推/, 十推: /十推|10推/,
   }, '批次');
@@ -129,18 +152,23 @@ function convert(row, headers) {
   const author = { name: row.name, grade: row.grade || '', ...pick(backgroundFields) };
   const details = isPost ? {
     process: row.process, interview: row.interview, ...pick(tipFields),
+    other_tip: row.other_tip || row.note || '',
     date: submissionDate(row.date || ''), attachments: attachments(row),
-  } : { college: row.college || '', note: row.note || '' };
+  } : {
+    college: [inferredCollege, row.college].filter(Boolean).join(' · '),
+    note: row.note || row.other_tip || '',
+  };
   return { author, type: isPost ? 'posts' : 'shortlists', entry: { major, university, batch, year, ...details } };
 }
 
 export function processSheet(data, accept, skip, warn = () => {}) {
   const start = data.findIndex(cells => {
-    const keys = cells.map(column);
+    const keys = cells.map(c => column(c, false));
     return keys.includes('university') && keys.includes('batch');
   });
   if (start < 0) return skip(1, '未找到包含目标高校和批次的表头');
-  const headers = data[start].map(column);
+  const hasPublicName = data[start].some(c => /公开展示|显示名|作者姓名|投稿人姓名/.test(norm(c)));
+  const headers = data[start].map(c => column(c, hasPublicName));
   if (!headers.includes('status')) warn('未检测到审核状态列，将导入全部有效行。请确认已删除未通过的投稿。');
   for (let i = start + 1; i < data.length; i++) {
     const cells = data[i];
