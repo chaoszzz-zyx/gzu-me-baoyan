@@ -214,5 +214,77 @@
     "college": "航空航天学院 · 082500航空宇航科学与技术",
     "note": "",
     "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-c393d26a105ba5210672d385",
+    "sourceId": "20261213201703424176045",
+    "major": "jizi",
+    "university": "nwpu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "082500航空宇航科学与技术",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-dec7d3a81f3aee2be6347f73",
+    "sourceId": "20261213201831725926098",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械工程学院 · 085509",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-23a213e85385d8edd422ea63",
+    "sourceId": "20261213201939997755274",
+    "major": "jizi",
+    "university": "scu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械学院 · 085500机械工程学院",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-51f655c4135e8934d020e374",
+    "sourceId": "20261213202050143681483",
+    "major": "jizi",
+    "university": "tju",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械工程学院 · 085500",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-171082a57acc0dc10e5a6ffc",
+    "sourceId": "20261213202149463098044",
+    "major": "jizi",
+    "university": "scut",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械与汽车工程学院 · 085500",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-65dd0a7ed6d7baca16135300",
+    "sourceId": "20261213202251031623295",
+    "major": "jizi",
+    "university": "hnu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械与运载工程 · 能源动力",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
   }
 ]
