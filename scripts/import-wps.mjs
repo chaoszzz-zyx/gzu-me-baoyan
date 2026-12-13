@@ -20,10 +20,40 @@ function degree(value) {
   return key;
 }
 const fieldKeys = ['grade', ...backgroundFields.map(([key]) => key)];
+const emptyOrNone = value => /^(?:|无|暂无|没有|none|n\/a|-|—)$/.test(norm(value).replace(/[。.]+$/g, ''));
 
 function fingerprint(item) {
   const details = 'process' in item ? [item.process, item.interview] : [item.college, item.note];
   return hash([item.authorId, item.major, item.university, item.batch, item.year, ...details.map(norm)]);
+}
+
+function slotKey(item) {
+  return hash([item.authorId, item.major, item.university, item.batch, item.year]);
+}
+
+function mergeEntry(existing, incoming, type) {
+  let changed = false;
+  const fields = type === 'posts'
+    ? ['process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
+    : ['college', 'note'];
+  for (const key of fields) {
+    const prev = existing[key] || '';
+    const next = incoming[key] || '';
+    if (!next || norm(prev) === norm(next)) continue;
+    if (!norm(prev) || (emptyOrNone(prev) && !emptyOrNone(next)) || (!emptyOrNone(next) && next.length > prev.length)) {
+      existing[key] = next;
+      changed = true;
+    }
+  }
+  if (type === 'posts' && incoming.attachments?.length) {
+    existing.attachments ??= [];
+    for (const item of incoming.attachments) {
+      const same = existing.attachments.find(a => a.type === item.type && (a.url ? a.url === item.url : a.path === item.path));
+      if (!same) { existing.attachments.push(item); changed = true; }
+      else if (item.code && !same.code) { same.code = item.code; changed = true; }
+    }
+  }
+  return changed;
 }
 
 function compatible(a, b) {
@@ -33,7 +63,9 @@ function compatible(a, b) {
 
 function fill(person, author) {
   for (const key of fieldKeys) {
-    if (!norm(person[key]) && author[key]) person[key] = author[key];
+    const incoming = author[key];
+    if (!incoming) continue;
+    if (!norm(person[key]) || (emptyOrNone(person[key]) && !emptyOrNone(incoming))) person[key] = incoming;
   }
 }
 
@@ -70,8 +102,12 @@ function mergeProfiles(existing, rows) {
 
 function importRows(content, rows) {
   const profiles = mergeProfiles(content.authors, rows);
-  const updated = new Set();
-  const seen = { posts: new Set(content.posts.map(fingerprint)), shortlists: new Set(content.shortlists.map(fingerprint)) };
+  const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
+  const initialIds = { posts: new Set(content.posts.map(p => p.id)), shortlists: new Set(content.shortlists.map(s => s.id)) };
+  const bySlot = {
+    posts: new Map(content.posts.map(p => [slotKey(p), p])),
+    shortlists: new Map(content.shortlists.map(s => [slotKey(s), s])),
+  };
   for (const { author, type, entry, skip } of rows) {
     const group = profiles.get(author);
     if (!group) { skip('存在多位同名作者，请补充年级和本科专业'); continue; }
@@ -81,9 +117,9 @@ function importRows(content, rows) {
       catch { skip('无法从本科专业推断专业通道，请填写专业通道或补全本科专业'); continue; }
     }
     if (original) {
-      if (!updated.has(original.id) && fieldKeys.some(key => original[key] !== person[key])) {
+      if (!updated.authors.has(original.id) && fieldKeys.some(key => original[key] !== person[key])) {
         Object.assign(original, person);
-        updated.add(original.id);
+        updated.authors.add(original.id);
       }
     } else if (!person.id) {
       const id = 'author-' + hash([norm(person.name), grade(person.grade), norm(person.undergrad_major)]);
@@ -92,10 +128,19 @@ function importRows(content, rows) {
       content.authors.push(person);
     }
     entry.authorId = person.id;
-    const key = fingerprint(entry);
-    if (seen[type].has(key)) { skip('已导入，跳过重复记录'); continue; }
-    seen[type].add(key);
-    content[type].push({ id: (type === 'posts' ? 'post-' : 'shortlist-') + key, ...entry });
+    const slot = slotKey(entry);
+    const existing = bySlot[type].get(slot);
+    if (existing) {
+      if (mergeEntry(existing, entry, type)) {
+        if (initialIds[type].has(existing.id)) updated[type].add(existing.id);
+      } else {
+        skip('已导入，跳过重复记录');
+      }
+      continue;
+    }
+    const created = { id: (type === 'posts' ? 'post-' : 'shortlist-') + fingerprint(entry), ...entry };
+    bySlot[type].set(slot, created);
+    content[type].push(created);
   }
   return updated;
 }
@@ -214,8 +259,14 @@ async function main() {
   }
   const updated = importRows(content, rows);
   const [authors, posts, shortlists] = files.map(key => content[key].length - counts[key]);
-  console.log('新增作者 ' + authors + '，补全作者 ' + updated.size + '，新增经验贴 ' + posts + '，新增入面信息 ' + shortlists + '，跳过 ' + skipped + '。');
-  if (!authors && !updated.size && !posts && !shortlists) {
+  const summary = [
+    '新增作者 ' + authors, '补全作者 ' + updated.authors.size,
+    '新增经验贴 ' + posts, ...(updated.posts.size ? ['补全经验贴 ' + updated.posts.size] : []),
+    '新增入面信息 ' + shortlists, ...(updated.shortlists.size ? ['补全入面信息 ' + updated.shortlists.size] : []),
+    '跳过 ' + skipped,
+  ];
+  console.log(summary.join('，') + '。');
+  if (!authors && !updated.authors.size && !posts && !updated.posts.size && !shortlists && !updated.shortlists.size) {
     console.log('没有需要写入的内容。');
     return noChanges();
   }
