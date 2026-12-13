@@ -199,11 +199,13 @@ h1, h2, h3 { line-height: 1.25; }
 .structured { display: grid; gap: 16px; }
 .structured h3, .attachments h3 { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--green-dark); margin-bottom: 6px; }
 .structured p, .structured dd { white-space: pre-wrap; overflow-wrap: anywhere; color: #344940; font-size: 14px; }
-.warm-tip { background: #fbf6ea; border: 1px solid #f3e6c9; padding: 12px; border-radius: 10px; }
+.warm-tip { background: #fbf6ea; border: 1px solid #f0e2c2; padding: 13px; border-radius: 11px; }
+.warm-tip h3 { margin-bottom: 10px; }
 .warm-tip h3, .warm-tip dt { color: #785625; }
-.warm-tip dl { display: grid; gap: 5px; }
-.warm-tip dl div { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
-.warm-tip dt { white-space: nowrap; font-weight: 650; font-size: 13px; }
+.warm-tip dl { display: grid; gap: 8px; }
+.warm-tip dl > div { display: grid; gap: 5px; padding: 10px 12px; background: #fffdf8; border: 1px solid #eedbb6; border-radius: 9px; }
+.warm-tip dt { display: flex; align-items: center; gap: 5px; font-weight: 700; font-size: 13px; line-height: 1.4; }
+.warm-tip dd { margin: 0; line-height: 1.65; }
 .attachments { margin-top: 16px; min-width: 0; }
 .attachment-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .download-card, .attachment-image { border: 1px solid #dce8df; border-radius: 9px; background: #fafcf9; overflow: hidden; color: var(--green); }
@@ -515,7 +517,6 @@ mark { color: var(--ink); border-radius: 3px; background: #d9e7f5; padding-inlin
 .note-item { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 8px; line-height: 1.6; }
 .note-marker { border-radius: 5px; font: 700 11px/20px var(--sans); text-align: center; min-width: 20px; padding: 0 4px; background: #e2ecf7; color: var(--primary); margin-top: 1px; }
 .note-text { margin: 0; line-height: 1.65; }
-.warm-tip dt { display: flex; align-items: center; gap: 5px; }
 .warm-tip dd, .structured p { color: var(--quiet); }
 .post-fold { position: relative; max-height: 340px; overflow: hidden; transition: max-height 430ms var(--ease); }
 .post-fold::after { content: ''; position: absolute; inset: auto 0 0; height: 65px; background: linear-gradient(transparent,#fff); pointer-events: none; transition: opacity var(--motion); }
