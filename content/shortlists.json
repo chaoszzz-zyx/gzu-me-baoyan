@@ -178,5 +178,41 @@
     "college": "电子与信息工程学院（微电子学院） · 085403集成电路工程",
     "note": "",
     "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-e4020f1c50de60405213d5ee",
+    "sourceId": "20261213181427160659415",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械工程学院 · 085500机械工程",
+    "note": "",
+    "authorId": "author-b87cd8dfad75ad18c63b370d"
+  },
+  {
+    "id": "shortlist-f60abbc9015a1bf595362886",
+    "sourceId": "20261213182023108045132",
+    "major": "jizi",
+    "university": "xjtu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "工程硕士",
+    "college": "航天航空学院 · 085504（专业学位）航天工程",
+    "note": "",
+    "authorId": "author-b87cd8dfad75ad18c63b370d"
+  },
+  {
+    "id": "shortlist-9a481b0450f033744f2da2b9",
+    "sourceId": "20261213194053195782001",
+    "major": "jizi",
+    "university": "hust",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "航空航天学院 · 082500航空宇航科学与技术",
+    "note": "",
+    "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
   }
 ]
