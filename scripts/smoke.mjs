@@ -76,7 +76,7 @@ async function verify(basePath) {
     assert.ok(html['/home/'].includes('src="' + basePath + '/images/gzu-me-bg.jpg"'));
     const posts = JSON.parse(await readFile('content/posts.json', 'utf8'));
     const shortlists = JSON.parse(await readFile('content/shortlists.json', 'utf8'));
-    assert.equal(html['/home/'].includes('class="recent-experience"'), posts.length > 0);
+    assert.ok(!html['/home/'].includes('class="recent-experience"'));
     assert.equal((html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"/g) ?? []).length, 206);
     assert.match(html['/majors/jizi/'], /仅看有内容/);
     assert.match(html['/majors/jizi/'], />211<\/button><button[^>]*class="pill"[^>]*>双一流<\/button>/);

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Cog, Layers3, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { feedPath, findUniversity, majors } from '@/lib/catalog';
+import { majors } from '@/lib/catalog';
 import { withBasePath } from '@/lib/paths';
 import { Modal } from './client';
 import { useReducedMotion } from './motion';
@@ -60,20 +60,6 @@ export function TrackCard({ major, count }: { major: (typeof majors)[number]; co
       <TrackCount count={count} />
     </div>
   </Link>;
-}
-
-export function RecentExperience({ items }: { items: { id: string; major: string; university: string; batch: string; interview_level: string; name: string }[] }) {
-  if (!items.length) return null;
-  return <section className="recent-experience" aria-label="最近上岸">
-    <h2>最近上岸</h2><div className="recent-window">
-      <div className={'recent-strip' + (items.length > 1 ? ' recent-moving' : '')}>{[false, ...(items.length > 1 ? [true] : [])].map((copy) =>
-        <div className="recent-set" aria-hidden={copy || undefined} key={String(copy)}>{items.map((item) => <Link key={item.id}
-          tabIndex={copy ? -1 : undefined} href={feedPath(item.major, item.university) + '#post-' + item.id}>
-          {[item.name, findUniversity(item.university)?.name, item.batch, item.interview_level].filter(Boolean).join(' · ')} <ArrowUpRight size={13} />
-        </Link>)}</div>
-      )}</div>
-    </div>
-  </section>;
 }
 
 const paymentCodes = [
