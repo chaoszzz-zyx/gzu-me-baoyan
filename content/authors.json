@@ -2,14 +2,15 @@
   {
     "name": "白熊",
     "grade": "2023级",
-    "destination": "湖南大学机械与运载工程学院",
+    "destination": "中科大科学岛",
     "graduate_major": "085500机械",
     "undergrad_major": "新能源与智能车辆",
     "ranking": "5/78",
     "research": "",
     "competitions": "",
     "honors": "",
-    "id": "author-e53896204156162785a086f6"
+    "id": "author-e53896204156162785a086f6",
+    "admission_level": "专硕"
   },
   {
     "name": "笨蛋吸血鬼喵",
@@ -21,7 +22,8 @@
     "research": "无",
     "competitions": "无",
     "honors": "无",
-    "id": "author-d4ce6bd32272395fbb5da8ab"
+    "id": "author-d4ce6bd32272395fbb5da8ab",
+    "admission_level": "专硕"
   },
   {
     "name": "施丹宸",
@@ -33,7 +35,8 @@
     "research": "一作sci在投，三作ccf-a录用",
     "competitions": "3国4省",
     "honors": "1国1省21校",
-    "id": "author-da8e85eb8a0844ba02a3bbe1"
+    "id": "author-da8e85eb8a0844ba02a3bbe1",
+    "admission_level": "专硕"
   },
   {
     "name": "每天想喝黑米粥",
@@ -45,7 +48,8 @@
     "research": "sci三区在投（1）",
     "competitions": "国一（1）国2（1）国优秀（1）",
     "honors": "校级优秀志愿者、院级优秀学生干部",
-    "id": "author-b87cd8dfad75ad18c63b370d"
+    "id": "author-b87cd8dfad75ad18c63b370d",
+    "admission_level": "工程硕士"
   },
   {
     "name": "田景怡",
@@ -57,6 +61,20 @@
     "research": "无",
     "competitions": "没有获得过教育部认定竞赛的国家级",
     "honors": "国励，",
-    "id": "author-3f1a71a4a563cadee0f0a3ac"
+    "id": "author-3f1a71a4a563cadee0f0a3ac",
+    "admission_level": "专硕"
+  },
+  {
+    "name": "chaos",
+    "grade": "2023级",
+    "destination": "南京大学集成电路学院",
+    "graduate_major": "085400电子信息",
+    "admission_level": "专硕",
+    "undergrad_major": "智能制造",
+    "ranking": "1/155",
+    "research": "一作SCI4区（JCR Q2）录用，一作SCI2区（JCR Q1）在投，第一发明人专利两项",
+    "competitions": "国奖2项省奖4项",
+    "honors": "国家奖学金、三好学生",
+    "id": "author-6df8bd4a38802a1b1b653976"
   }
 ]
