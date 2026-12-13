@@ -18,6 +18,29 @@ function clean(row) {
   }
 }
 
+export function normalizeGrade(value) {
+  const raw = text(value);
+  const input = raw.normalize('NFKC').trim();
+  if (!input) return '';
+
+  const full = input.match(/(?:^|\D)(20[1-4]\d)\s*(?:级|年)/);
+  if (full) return full[1] + '级';
+  const short = input.match(/(?:^|\D)([1-4]\d)\s*级/);
+  if (short) return '20' + short[1] + '级';
+  if (input.includes('届')) return raw;
+
+  // 2010班–2019班 are class codes for 2020, while 2020–2049 remain years.
+  const year = input.match(/(?:^|\D)(201\d(?!班)|20[2-4]\d)(?!\d)/);
+  if (year) return year[1] + '级';
+  if (/^\d{3}$/.test(input)) return raw;
+
+  const code = input.match(/(?:^|\D)([1-4]\d)(?:0[1-9]|[1-9]\d)(?!\d)/)
+    ?? input.match(/(?:^|\D)([1-4]\d)[-_.·—/]\d{1,2}(?!\d)/)
+    ?? input.match(/(?:^|\D)([1-4]\d)[1-9](?:\s*班)?$/)
+    ?? input.match(/^([1-4]\d)(?!\d)/);
+  return code ? '20' + code[1] + '级' : raw;
+}
+
 export async function sheets(file) {
   if (/\.xlsx$/i.test(file)) return readExcel(file);
   const bytes = await readFile(file);
@@ -34,7 +57,7 @@ const columns = {
   date: /提交时间|提交日期|填表时间/,
   type: /投稿类型|投稿类别|信息类型/,
   name: /昵称|显示名|^姓名|^你的姓名|^您的姓名|^作者姓名|^投稿人姓名/,
-  grade: /年级|入学年份/,
+  grade: /年级|入学年份|^班级/,
   destination: /保研院校|保研去向|录取院校|最终去向|保研学校/,
   graduate_major: /保研专业|录取专业|研究生专业/,
   major: /专业通道|专业类别|专业方向通道|^通道$|^专业$/,
@@ -150,7 +173,7 @@ function convert(row, headers) {
   if (!batches.includes(batch) || !(year >= 2000 && year <= 2100)) throw Error('请填写 2000 至 2100 之间的四位年份');
   if (isPost && (!row.process || !row.interview)) throw Error('经验投稿缺少考核流程或面试真题回忆');
   const pick = fields => Object.fromEntries(fields.map(([key]) => [key, row[key] || '']));
-  const author = { name: row.name, grade: row.grade || '', ...pick(backgroundFields) };
+  const author = { name: row.name, grade: normalizeGrade(row.grade), ...pick(backgroundFields) };
   const details = isPost ? {
     process: row.process, interview: row.interview, ...pick(tipFields),
     other_tip: row.other_tip || row.note || '',

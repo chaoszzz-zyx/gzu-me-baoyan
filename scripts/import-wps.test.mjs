@@ -5,7 +5,45 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync,
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
-import { processSheet } from './wps-rows.mjs';
+import { normalizeGrade, processSheet } from './wps-rows.mjs';
+
+test('年级识别入学年份、专业班号和简写，明确年级优先于毕业届别', () => {
+  const cases = {
+    '2020级': ['机自2001', '机自2001班', '2001班', '2009', '机自2010班', '2019班'],
+    '2022级': [
+      '机自2201', '机自2201班', '机自 2201', '机自２２０１', '2201', '2201班', 2201,
+      '22级', '机自22级', '22机自1班', '22机自01', '机自22-1', '机自22-01班', '22-01',
+      '机自22_1', '机自22·1', '机自22—1', '机自22/1', '机自221', '机自221班', '221班',
+      '22', '2022', 2022, '2022级', '2022级（2026届）', '22级（26届）', '机自2022级',
+      '机自2022', '2022机自1班', '2022班', '23级 2022级',
+    ],
+    '2023级': ['成型2302', '成型2302班', '新能源与智能汽车2301', '23级机自1班',
+      '23成型2班', '机自23.2', '2023年入学', '2023年', '2023机自1班', '机自2201 23级'],
+    '2010级': ['机自2010', '2010级'],
+    '2049级': ['2049班'],
+    '': ['', '  ', null, undefined],
+  };
+  for (const [expected, inputs] of Object.entries(cases)) {
+    for (const input of inputs) assert.equal(normalizeGrade(input), expected, String(input));
+  }
+});
+
+test('保留毕业届别、非数字年级、裸三位数和无法识别的原文', () => {
+  for (const input of ['四年级', '大四', '研一', '已毕业', '2026届', '26届', '２０２６届',
+    '机自2201（2026届）', '221', '2200', '123456', '机自22010', '机自22-003', 'Ａ班']) {
+    assert.equal(normalizeGrade(' ' + input + ' '), input);
+  }
+});
+
+test('年级和班级表头均清除占位符并解析班号', () => {
+  for (const header of ['年级', '入学年份', '班级', '班级/年级']) {
+    const grades = [];
+    const rows = ['机自2201', '1', '同上', '已填'].map(value => ['小林', value, '浙大', '夏令营', 2025]);
+    processSheet([['昵称', header, '目标高校', '批次', '年份'], ...rows],
+      row => grades.push(row.author.grade), (_, reason) => assert.fail(reason));
+    assert.deepEqual(grades, ['2022级', '', '', ''], header);
+  }
+});
 
 // Construct a real OOXML workbook. Text uses shared strings except the nickname
 // (inlineStr). The submission timestamp is a numeric cell with a date style.
@@ -55,6 +93,24 @@ function sandbox(t) {
   for (const name of names) writeFileSync(join(content, name + '.json'), '[\r\n]\r\n');
   return { inbox, content, run, snapshot };
 }
+
+test('跨表班号与年级简写归入已有作者，新作者保存标准年级', t => {
+  const { inbox, content, run, snapshot } = sandbox(t);
+  writeFileSync(join(content, 'authors.json'), JSON.stringify([{ id: 'existing', name: '小林', grade: '2022级' }]));
+  const headers = ['昵称', '年级', '专业通道', '目标高校', '批次', '年份'];
+  writeFileSync(join(inbox, 'a.xlsx'), workbook([
+    headers, ['小林', '机自2201', '机自', '浙大', '夏令营', 2025],
+    ['小周', '机自2201', '机自', '浙大', '夏令营', 2025],
+  ]));
+  writeFileSync(join(inbox, 'b.xlsx'), workbook([
+    ['昵称', '班级', ...headers.slice(2)], ['小林', '22级', '机自', '沈自所', '九推', 2025],
+  ]));
+  run();
+  const [authors, , shortlists] = snapshot().map(value => JSON.parse(value));
+  assert.deepEqual(authors.map(a => [a.name, a.grade]), [['小林', '2022级'], ['小周', '2022级']]);
+  assert.equal(shortlists.length, 3);
+  assert.equal(shortlists.filter(item => item.authorId === 'existing').length, 2);
+});
 
 test('隔离导入、完整构建、幂等、失败回滚', t => {
   const { inbox, content, run, snapshot } = sandbox(t);
