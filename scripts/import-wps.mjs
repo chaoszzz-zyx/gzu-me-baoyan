@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { backgroundFields } from '../lib/catalog.ts';
@@ -211,6 +211,22 @@ function publish() {
   console.log('已推送至 GitHub，请在 Actions 查看上线进度。');
 }
 
+function formGroup(filename) {
+  const stem = filename.replace(/\.(xlsx|csv)$/i, '');
+  return norm(stem.replace(/(?:\s*[(（]\d+[)）]|[-_\s]*(?:副本|copy|\d{8,14}(?:[-_]\d{4,6})?))+$/gi, '')) || norm(stem);
+}
+
+function selectLatestInputs(inbox, names) {
+  const groups = Map.groupBy(names.map(name => ({ name, mtime: statSync(join(inbox, name)).mtimeMs })), item => formGroup(item.name));
+  const selected = [];
+  for (const list of groups.values()) {
+    list.sort((a, b) => b.mtime - a.mtime || b.name.localeCompare(a.name));
+    selected.push(list[0].name);
+    if (list.length > 1) console.log('同一表单检测到多个导出版本，自动选取最新：' + list[0].name + '（跳过 ' + (list.length - 1) + ' 个旧版本）');
+  }
+  return selected.sort();
+}
+
 async function main() {
   const { values } = parseArgs({ options: {
     'dry-run': { type: 'boolean' }, push: { type: 'boolean' }, dir: { type: 'string' }, help: { type: 'boolean' },
@@ -224,13 +240,14 @@ async function main() {
     if (values['dry-run'] && process.env.WPS_BATCH_PREVIEW === '1') process.exitCode = 2;
   };
   const inbox = join(directory, 'inbox');
-  const inputs = (existsSync(inbox) ? readdirSync(inbox, { withFileTypes: true }) : [])
+  const allInputs = (existsSync(inbox) ? readdirSync(inbox, { withFileTypes: true }) : [])
     .filter(item => item.isFile() && !item.name.startsWith('~$') && /\.(xlsx|csv)$/i.test(item.name))
     .map(item => item.name).sort();
-  if (!inputs.length) {
+  if (!allInputs.length) {
     console.log('未找到投稿表格。请打开金山文档表单，在收集结果中导出 .xlsx 文件，放入以下目录后再次双击：\n' + inbox + sep + '\n也支持 CSV。旧版 .xls 请先另存为 .xlsx。');
     return noChanges();
   }
+  const inputs = selectLatestInputs(inbox, allInputs);
   const originals = paths.map(path => {
     const file = join(directory, path);
     return values.dir !== undefined && !existsSync(file) ? null : readFileSync(file, 'utf8');
