@@ -39,18 +39,18 @@ function mergeEntry(existing, incoming, type) {
   for (const key of fields) {
     const prev = existing[key] || '';
     const next = incoming[key] || '';
-    if (!next || norm(prev) === norm(next)) continue;
-    if (!norm(prev) || (emptyOrNone(prev) && !emptyOrNone(next)) || (!emptyOrNone(next) && next.length > prev.length)) {
+    if (prev !== next) {
       existing[key] = next;
       changed = true;
     }
   }
-  if (type === 'posts' && incoming.attachments?.length) {
-    existing.attachments ??= [];
-    for (const item of incoming.attachments) {
-      const same = existing.attachments.find(a => a.type === item.type && (a.url ? a.url === item.url : a.path === item.path));
-      if (!same) { existing.attachments.push(item); changed = true; }
-      else if (item.code && !same.code) { same.code = item.code; changed = true; }
+  if (type === 'posts') {
+    const localFiles = (existing.attachments || []).filter(a => a.type !== 'cloud');
+    const prevCloud = (existing.attachments || []).filter(a => a.type === 'cloud');
+    const nextCloud = incoming.attachments || [];
+    if (JSON.stringify(prevCloud) !== JSON.stringify(nextCloud)) {
+      existing.attachments = [...localFiles, ...nextCloud];
+      changed = true;
     }
   }
   return changed;
@@ -61,11 +61,15 @@ function compatible(a, b) {
     && (!a.undergrad_major || !b.undergrad_major || degree(a.undergrad_major) === degree(b.undergrad_major));
 }
 
-function fill(person, author) {
+function fill(person, author, allowOverwrite = false) {
   for (const key of fieldKeys) {
     const incoming = author[key];
-    if (!incoming) continue;
-    if (!norm(person[key]) || (emptyOrNone(person[key]) && !emptyOrNone(incoming))) person[key] = incoming;
+    if (!incoming || person[key] === incoming) continue;
+    if (key === 'ranking' && norm(incoming) === '1' && norm(person[key])) continue;
+    if (!norm(person[key]) || (emptyOrNone(person[key]) && !emptyOrNone(incoming))
+      || (allowOverwrite && !emptyOrNone(incoming))) {
+      person[key] = incoming;
+    }
   }
 }
 
@@ -78,10 +82,12 @@ function mergeProfiles(existing, rows) {
     const groups = known.map(original => ({ original, person: { ...original } }));
     const evidence = [...known, ...authors];
     const completeness = a => fieldKeys.filter(key => a[key]).length;
+    const singleIncoming = authors.every(a => authors.every(b => compatible(a, b)));
     // Prefer a complete card and a deterministic tie-breaker over workbook order.
     authors.sort((a, b) => completeness(b) - completeness(a) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
     for (const author of authors) {
-      const matches = groups.filter(group => compatible(group.person, author));
+      let matches = groups.filter(group => compatible(group.person, author));
+      if (!matches.length && known.length === 1 && singleIncoming) matches = [groups[0]];
       // A blank continuation must never bridge two incompatible namesakes.
       if (matches.length > 1) continue;
       if (!author.grade || !author.undergrad_major) {
@@ -93,7 +99,7 @@ function mergeProfiles(existing, rows) {
       if (!group) {
         group = { person: { ...author } };
         groups.push(group);
-      } else fill(group.person, author);
+      } else fill(group.person, author, Boolean(group.original));
       profiles.set(author, group);
     }
   }
