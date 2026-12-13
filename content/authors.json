@@ -1,7 +1,7 @@
 [
   {
     "name": "白熊",
-    "grade": "四年级",
+    "grade": "2023级",
     "destination": "湖南大学机械与运载工程学院",
     "graduate_major": "0855机械",
     "undergrad_major": "新能源与智能车辆",
@@ -13,7 +13,7 @@
   },
   {
     "name": "笨蛋吸血鬼喵",
-    "grade": "四年级",
+    "grade": "2023级",
     "destination": "南航机械工程学院",
     "graduate_major": "085500机械工程",
     "undergrad_major": "智能制造",
@@ -34,5 +34,17 @@
     "competitions": "3国4省",
     "honors": "1国1省21校",
     "id": "author-da8e85eb8a0844ba02a3bbe1"
+  },
+  {
+    "name": "施丹宸",
+    "grade": "2023级",
+    "destination": "浙江大学机械工程学院",
+    "graduate_major": "085500机械",
+    "undergrad_major": "新能源与智能汽车",
+    "ranking": "3/77",
+    "research": "一作sci在投，三作ccf-a录用",
+    "competitions": "3国4省",
+    "honors": "1国1省21校",
+    "id": "author-bb3eddcf42ab6ce08113a48f"
   }
 ]
