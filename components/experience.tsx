@@ -181,6 +181,8 @@ function Experience({ post }: { post: FeedPost }) {
   </>}><AttachmentList files={post.attachments} /></PostFrame>;
 }
 
+const shortlistTab = '入营门槛参考';
+
 export function ExperienceFeed({ posts, shortlists, submit, register, school, logo }: {
   posts: FeedPost[]; shortlists: ShortlistEntry[];
   submit: string; register: string; school: University; logo?: string;
@@ -190,8 +192,13 @@ export function ExperienceFeed({ posts, shortlists, submit, register, school, lo
   const feed = useRef<HTMLDivElement>(null);
   const progress = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search).get('batch');
-    setBatch(batches.find((item) => item === query) ?? '全部');
+    const params = new URLSearchParams(window.location.search);
+    const query = params.get('batch');
+    if (query === shortlistTab || params.get('tab') === 'shortlists' || /^#shortlist/.test(window.location.hash)) {
+      setBatch(shortlistTab);
+    } else {
+      setBatch(batches.find((item) => item === query) ?? '全部');
+    }
     let frame = 0;
     const update = () => {
       if (frame) return;
@@ -210,20 +217,24 @@ export function ExperienceFeed({ posts, shortlists, submit, register, school, lo
     window.addEventListener('resize', update, { passive: true });
     return () => { resize.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
   }, []);
+  const viewingShortlists = batch === shortlistTab;
   const visible = batch === '全部' ? posts : posts.filter((post) => post.batch === batch);
-  const visibleShortlists = batch === '全部' ? shortlists : shortlists.filter((record) => record.batch === batch);
   const totals = Object.fromEntries(batches.map((item) => [item, 0]));
-  for (const record of [...posts, ...shortlists]) totals[record.batch] = (totals[record.batch] ?? 0) + 1;
+  for (const post of posts) totals[post.batch] = (totals[post.batch] ?? 0) + 1;
+  const tabCount = (item: string) => item === '全部' ? posts.length : item === shortlistTab ? shortlists.length : totals[item];
   return <div ref={feed} className="feed" id="experience-feed">
     <span className="reading-progress" ref={progress} aria-hidden="true" />
-    <div className="feed-heading"><h2>保研经验</h2><span>{visible.length} 篇</span></div>
+    <div className="feed-heading">
+      <h2>{viewingShortlists ? shortlistTab : '保研经验'}</h2>
+      <span>{viewingShortlists ? shortlists.length + ' 条' : visible.length + ' 篇'}</span>
+    </div>
     <div className="feed-top sticky-feed" data-compact={compact}>
       <div className="compact-school" aria-hidden={!compact}><div><Crest university={school} logo={logo} size={32} /><strong>{school.name}</strong><span className="chip">{batch}</span></div></div>
-      <SlidingTabs className="feed-tabs" label="按批次筛选" active={batch}>{['全部', ...batches].map((item) => <button key={item} type="button" className={item === batch ? 'active' : ''}
-        aria-pressed={item === batch} onClick={() => setBatch(item)}>{item}<small>{item === '全部' ? posts.length + shortlists.length : totals[item]}</small></button>)}</SlidingTabs>
+      <SlidingTabs className="feed-tabs" label="按批次筛选" active={batch}>{['全部', ...batches, shortlistTab].map((item) => <button key={item} type="button" className={item === batch ? 'active' : ''}
+        aria-pressed={item === batch} onClick={() => setBatch(item)}>{item}<small>{tabCount(item)}</small></button>)}</SlidingTabs>
     </div>
-    <ShortlistSection records={visibleShortlists} register={register} />
-    {visible.length ? visible.map((post) => <Experience key={post.id} post={post} />)
-      : <div className="empty"><ClipboardList size={31} /><h2>这个批次还没有经验分享</h2><ContributionLink href={submit} className="button button-primary">分享经验</ContributionLink></div>}
+    {viewingShortlists ? <ShortlistSection records={shortlists} register={register} />
+      : visible.length ? visible.map((post) => <Experience key={post.id} post={post} />)
+        : <div className="empty"><ClipboardList size={31} /><h2>这个批次还没有经验分享</h2><ContributionLink href={submit} className="button button-primary">分享经验</ContributionLink></div>}
   </div>;
 }

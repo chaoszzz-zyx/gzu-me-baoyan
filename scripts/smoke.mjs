@@ -78,13 +78,13 @@ async function verify(basePath) {
     for (const school of ['zju', 'sjtu']) {
       const detail = html['/majors/jizi/' + school + '/'];
       const matches = item => item.major === 'jizi' && item.university === school;
+      const schoolShortlists = shortlists.filter(matches);
       if (!posts.some(matches)) assert.ok(detail.includes('这个批次还没有经验分享'));
-      if (!shortlists.some(matches)) assert.ok(detail.includes('这个批次暂无入面记录'));
+      assert.ok(detail.includes('入营门槛参考<small>' + schoolShortlists.length + '</small>'));
       for (const post of posts.filter(matches)) {
         assert.ok(detail.includes('id="post-' + post.id + '"'));
         assert.ok(detail.includes('考核流程'));
       }
-      for (const record of shortlists.filter(matches)) assert.ok(detail.includes('id="shortlist-' + record.id + '"'));
     }
     const contribute = html['/contribute/'];
     assert.ok(contribute.includes('分享经验与入面信息'));
@@ -104,7 +104,6 @@ async function verify(basePath) {
       const detail = html[path];
       assert.ok(detail.includes('href="' + basePath + '/contribute/"'), '顶栏投稿入口');
       checkFormLink(detail, '分享该校经验', experienceUrl);
-      checkFormLink(detail, '分享入面信息', shortlistUrl);
       if (detail.includes('这个批次还没有经验分享')) checkFormLink(detail, '分享经验', experienceUrl);
     }
 
