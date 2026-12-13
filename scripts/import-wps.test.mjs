@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync,
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
-import { normalizeGrade, processSheet } from './wps-rows.mjs';
+import { normalizeDegreeLevel, normalizeGrade, processSheet } from './wps-rows.mjs';
 
 test('年级识别入学年份、专业班号和简写，明确年级优先于毕业届别', () => {
   const cases = {
@@ -172,6 +172,66 @@ function timedWorkbook(inbox, name, rows, time) {
   utimesSync(path, time, time);
 }
 
+test('层次识别标准名称、简称和占位符，保留自定义文本', () => {
+  const cases = {
+    工程博士: ['工程博士', '工博', '工程直博', '卓工博', '卓越工程师博士'],
+    工程硕士: ['工程硕士', '工硕', '卓工硕', '卓越工程师硕士'],
+    直博: ['直博', '直博生', '直接攻博', '本科直博'],
+    学硕: ['学硕', '学术硕士', '学术型硕士'],
+    专硕: ['专硕', '专业硕士', '专业型硕士', '专业学位硕士', ' 专 硕 '],
+    '': ['', ' ', null, undefined, 1, '１', '同上', '已填'],
+    '联合 培养': [' 联合 培养 '],
+  };
+  for (const [expected, values] of Object.entries(cases)) {
+    for (const value of values) assert.equal(normalizeDegreeLevel(value), expected, String(value));
+  }
+});
+
+test('层次表头与专业、院校、学院和批次分别识别', () => {
+  const admissions = ['录取层次', '保研层次', '拟录取层次', '最终层次', '读研层次', '学位类型'];
+  const interviews = ['入面层次', '入营层次', '考核层次', '面试层次', '申请层次', '报考层次', '项目层次'];
+  for (const [i, header] of interviews.entries()) {
+    const rows = [];
+    processSheet([
+      [...profileHeaders, admissions[i % admissions.length], header, '入面学院'],
+      [...first, '专硕', '工博', '机械学院'],
+      [...repeat, '同上', 1, '机械学院'],
+    ], row => rows.push(row), (_, reason) => assert.fail(reason));
+    assert.deepEqual(rows.map(({ author, entry }) =>
+      [author.graduate_major, author.admission_level, entry.interview_level, entry.university, entry.college, entry.batch]), [
+      ['机械工程', '专硕', '工程博士', 'zju', '机械学院', '夏令营'],
+      ['', '', '', 'hust', '机械学院', '九推'],
+    ]);
+  }
+});
+
+test('录取层次随作者保留，经验和入面层次分别保存并原位更新', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const submit = (time, admission, post, placeholder, shortlist) => {
+    const headers = [...profileHeaders, '录取层次', '入面层次'];
+    timedWorkbook(inbox, '保研经验投稿.xlsx', [
+      [...headers, '考核流程', '面试真题回忆'], [...first, admission, post, '面试', '原理'],
+    ], time);
+    timedWorkbook(inbox, '入面信息投稿.xlsx', [headers, [...repeat, placeholder, shortlist]], time + 1);
+  };
+  const read = () => snapshot().map(value => JSON.parse(value));
+  submit(1700000000, '专业硕士', '直接攻博', 1, '工程直博');
+  assert.match(run(), /构建通过/);
+  const before = read();
+  const [[author], [post], [shortlist]] = before;
+  assert.deepEqual([post.authorId, shortlist.authorId], [author.id, author.id]);
+  assert.deepEqual([author.admission_level, post.interview_level, shortlist.interview_level], ['专硕', '直博', '工程博士']);
+
+  submit(1700000100, '学术型硕士', '工硕', '同上', '直博');
+  assert.match(run(), /新增作者 0，补全作者 1，新增经验贴 0，补全经验贴 1，新增入面信息 0，补全入面信息 1/);
+  assert.deepEqual(read(), [
+    [{ ...author, admission_level: '学硕' }],
+    [{ ...post, interview_level: '工程硕士' }],
+    [{ ...shortlist, interview_level: '直博' }],
+  ]);
+  assert.match(run(['--dry-run']), /新增作者 0，补全作者 0，新增经验贴 0，新增入面信息 0，跳过 2/);
+});
+
 const student = [...first.slice(0, 3), '施丹宸', 2026, '2023级', first[6], first[7], '新能源与智能汽车', '3/77'];
 function editedGrade(inbox) {
   timedWorkbook(inbox, '入面信息投稿.xlsx', [
@@ -245,7 +305,7 @@ test('较新的入面表占位符不覆盖旧经验表的背景资料', t => {
   const { id, ...profile } = authors[0];
   assert.deepEqual(posts.map(post => [post.process, post.interview]), [['面试', '原理']]);
   assert.deepEqual(profile, {
-    name: '小周', grade: '2023级', destination: '浙江大学机械工程学院', graduate_major: '机械工程',
+    name: '小周', grade: '2023级', destination: '浙江大学机械工程学院', graduate_major: '机械工程', admission_level: '',
     undergrad_major: '机械设计制造及其自动化', ranking: '2/118', research: '参与课题', competitions: '竞赛一等奖', honors: '国家奖学金',
   });
   assert.equal(posts[0].authorId, id);
@@ -277,7 +337,7 @@ test('倒序双表先合并背景，再回推通道、构建和去重', t => {
   assert.equal(authors.length, 1);
   const { id, ...profile } = authors[0];
   assert.deepEqual(profile, {
-    name: '小周', grade: '2023级', destination: '浙江大学机械工程学院', graduate_major: '机械工程',
+    name: '小周', grade: '2023级', destination: '浙江大学机械工程学院', graduate_major: '机械工程', admission_level: '',
     undergrad_major: '机械设计制造及其自动化', ranking: '2/118', research: '参与课题', competitions: '竞赛一等奖', honors: '国家奖学金',
   });
   assert.doesNotMatch(after.join(''), /"(?:1|１|同上|已填|已填写|见前|见上)"/);

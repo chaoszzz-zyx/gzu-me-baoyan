@@ -28,7 +28,7 @@ export default function HomePage() {
     <section className="tracks" aria-labelledby="tracks-title">
       <div className="section-heading"><h2 id="tracks-title">选择专业通道</h2></div>
       <div className="track-grid">{majors.map((major) => <TrackCard key={major.id} major={major} count={counts[major.id] ?? 0} />)}</div>
-      <RecentExperience items={posts.slice(0, 8).map(({ id, major, university, batch, author }) => ({ id, major, university, batch, name: author.name }))} />
+      <RecentExperience items={posts.slice(0, 8).map(({ id, major, university, batch, interview_level, author }) => ({ id, major, university, batch, interview_level, name: author.name }))} />
     </section>
     {site.donateEnabled && <DonateSupport />}
   </div>;

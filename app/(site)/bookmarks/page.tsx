@@ -5,8 +5,8 @@ import { posts } from '@/lib/content';
 
 export const metadata = { title: '我的收藏' };
 export default function BookmarksPage() {
-  const previews = posts.map(({ id, major, university, year, batch, process, author }) => ({
-    id, major, university, year, batch, process: process.slice(0, 260), name: author.name,
+  const previews = posts.map(({ id, major, university, year, batch, interview_level, process, author }) => ({
+    id, major, university, year, batch, interview_level, process: process.slice(0, 260), name: author.name,
   }));
   return <div className="wrap page narrow-page">
     <nav className="breadcrumb" aria-label="面包屑"><Link href="/home/">首页</Link><ChevronRight size={14} /><span>我的收藏</span></nav>

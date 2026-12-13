@@ -7,7 +7,7 @@ export type Person = Background & {
 };
 
 export type Batch = (typeof batches)[number];
-type Entry = { id: string; authorId: string; major: string; university: string; batch: Batch; year: number };
+type Entry = { id: string; authorId: string; major: string; university: string; batch: Batch; year: number; interview_level: string };
 export type LocalAttachment = { type: 'file' | 'image'; name: string; path: string; size?: number };
 export type CloudAttachment = { type: 'cloud'; name: string; url: string; code?: string };
 export type Attachment = LocalAttachment | CloudAttachment;

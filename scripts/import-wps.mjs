@@ -40,8 +40,8 @@ function contentKey(item) {
 function mergeEntry(existing, incoming, type, sourceId) {
   let changed = false;
   const fields = type === 'posts'
-    ? ['major', 'university', 'batch', 'year', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
-    : ['major', 'university', 'batch', 'year', 'college', 'note'];
+    ? ['major', 'university', 'batch', 'year', 'interview_level', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
+    : ['major', 'university', 'batch', 'year', 'interview_level', 'college', 'note'];
   for (const key of fields) {
     const prev = existing[key] ?? '';
     const next = incoming[key] ?? '';

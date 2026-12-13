@@ -96,7 +96,7 @@ function entry(row: Row, where: string, id: string) {
     typeof year !== 'number' || !Number.isInteger(year) || year < 2000 || year > 2100) {
     return invalid(where, '请核对作者 ID、专业通道、高校、批次和年份');
   }
-  return { id, authorId, author, major, university, batch, year };
+  return { id, authorId, author, major, university, batch, year, interview_level: field(row, 'interview_level', where, false) };
 }
 
 function readAttachment(value: unknown, where: string): Attachment {

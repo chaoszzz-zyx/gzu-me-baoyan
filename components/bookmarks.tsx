@@ -7,7 +7,7 @@ import { useLocalIds, toggleLocalId } from '@/lib/local-interactions';
 import type { Post } from '@/lib/models';
 import { toast } from './motion';
 
-export type BookmarkPreview = Pick<Post, 'id' | 'major' | 'university' | 'year' | 'batch' | 'process'> & { name: string };
+export type BookmarkPreview = Pick<Post, 'id' | 'major' | 'university' | 'year' | 'batch' | 'interview_level' | 'process'> & { name: string };
 
 export function BookmarkList({ posts }: { posts: BookmarkPreview[] }) {
   const selected = useLocalIds('bookmarks');
@@ -19,7 +19,7 @@ export function BookmarkList({ posts }: { posts: BookmarkPreview[] }) {
     <p className="bookmark-total" aria-live="polite">已收藏 {entries.length} 篇保研经验</p>
     {entries.length ? <div className="dashboard-list">{entries.map((post) => <article className="dashboard-row bookmark-row" key={post.id}>
       <div><h2><Link href={feedPath(post.major, post.university) + '/#post-' + post.id}>{findUniversity(post.university)?.name}<ArrowUpRight size={17} /></Link></h2>
-        <p>{post.name} · {findMajor(post.major)?.name} · {post.year} · {post.batch}</p>
+        <p>{[post.name, findMajor(post.major)?.name, post.year, post.batch, post.interview_level].filter(Boolean).join(' · ')}</p>
         <p className="bookmark-excerpt">{post.process}</p></div>
       <button type="button" className="text-button" onClick={() => {
         const result = toggleLocalId('bookmarks', post.id);

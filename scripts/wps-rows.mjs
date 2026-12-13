@@ -8,7 +8,7 @@ const text = value => value instanceof Date ? value.toISOString().slice(0, 10)
 export const norm = value => text(value).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const placeholder = value => /^(?:1|同上|已填|已填写|见前|见上)$/.test(norm(value));
 const background = ['grade', ...backgroundFields.map(([key]) => key)];
-const optional = ['major', ...tipFields.map(([key]) => key), 'college', 'note', 'cloudUrl', 'cloudName', 'cloudCode'];
+const optional = ['major', 'interview_level', ...tipFields.map(([key]) => key), 'college', 'note', 'cloudUrl', 'cloudName', 'cloudCode'];
 
 function clean(row) {
   const repeated = background.filter(key => placeholder(row[key])).length >= 2;
@@ -16,6 +16,17 @@ function clean(row) {
     if (!placeholder(row[key])) continue;
     row[key] = key === 'ranking' && norm(row[key]) === '1' && !repeated ? '1' : '';
   }
+}
+
+export function normalizeDegreeLevel(value) {
+  const input = norm(value);
+  if (!input || placeholder(input)) return '';
+  if (/^(工程博士|工博|工程直博|卓工博|卓越工程师博士)$/.test(input)) return '工程博士';
+  if (/^(工程硕士|工硕|卓工硕|卓越工程师硕士)$/.test(input)) return '工程硕士';
+  if (/^(直博|直博生|直接攻博|本科直博)$/.test(input)) return '直博';
+  if (/^(学硕|学术型?硕士)$/.test(input)) return '学硕';
+  if (/^(专硕|专业型?硕士|专业学位硕士)$/.test(input)) return '专硕';
+  return text(value);
 }
 
 export function normalizeGrade(value) {
@@ -59,6 +70,7 @@ const columns = {
   name: /昵称|显示名|^姓名|^你的姓名|^您的姓名|^作者姓名|^投稿人姓名/,
   grade: /年级|入学年份|^班级/,
   destination: /保研院校|保研去向|录取院校|最终去向|保研学校/,
+  admission_level: /录取层次|保研层次|拟录取层次|最终层次|读研层次|学位类型/,
   graduate_major: /保研专业|录取专业|研究生专业/,
   major: /专业通道|专业类别|专业方向通道|^通道$|^专业$/,
   undergrad_major: /本科专业|本科所学专业/,
@@ -68,6 +80,7 @@ const columns = {
   honors: /荣誉|获奖情况|奖学金/,
   university: /目标高校|目标院校|目标学校|目标大学|高校名称|院校名称|学校名称|入[面营]院校|入[面营]高校|入[面营]学校|研究所名称|^高校|^院校|^学校/,
   college: /入面专业方向|入营专业方向|入面学院|入营学院|目标学院|学院或方向|学院\/方向|^学院$/,
+  interview_level: /入[面营]层次|考核层次|面试层次|申请层次|报考层次|项目层次/,
   batch: /批次|推免阶段/,
   year: /年份|年度|^年$/,
   process: /考核流程|考核过程|面试流程|考核环节/,
@@ -174,6 +187,7 @@ function convert(row, headers) {
   if (isPost && (!row.process || !row.interview)) throw Error('经验投稿缺少考核流程或面试真题回忆');
   const pick = fields => Object.fromEntries(fields.map(([key]) => [key, row[key] || '']));
   const author = { name: row.name, grade: normalizeGrade(row.grade), ...pick(backgroundFields) };
+  author.admission_level = normalizeDegreeLevel(row.admission_level);
   const details = isPost ? {
     process: row.process, interview: row.interview, ...pick(tipFields),
     other_tip: row.other_tip || row.note || '',
@@ -182,7 +196,7 @@ function convert(row, headers) {
     college: [inferredCollege, row.college].filter(Boolean).join(' · '),
     note: row.note || row.other_tip || '',
   };
-  return { author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '', entry: { major, university, batch, year, ...details } };
+  return { author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '', entry: { major, university, batch, year, interview_level: normalizeDegreeLevel(row.interview_level), ...details } };
 }
 
 export function processSheet(data, accept, skip, warn = () => {}) {
