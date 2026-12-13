@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync
 import { extname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 import { parseArgs } from 'node:util';
-import { backgroundFields } from '../lib/catalog.ts';
+import { backgroundFields, findUniversity } from '../lib/catalog.ts';
 import { emptyOrNone, majorId, norm, processSheet, sheets } from './wps-rows.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -268,7 +268,44 @@ function mergeProfiles(content, rows, bySource) {
   return profiles;
 }
 
-function importRows(content, rows, candidates, uploads) {
+const formTypes = ['posts', 'shortlists'];
+const wpsAttachment = /^\/files\/wps-[a-f0-9]+\.[a-z0-9]+$/i;
+
+function syncDeletions(content, { syncedTypes, keepSourceIds }) {
+  const deleted = { authors: new Set(), posts: new Set(), shortlists: new Set() };
+  const removedFiles = new Set();
+  const authorsById = new Map(content.authors.map(author => [author.id, author]));
+  for (const type of formTypes) {
+    if (!syncedTypes.has(type)) continue;
+    content[type] = content[type].filter(item => {
+      if (!item.sourceId?.trim() || keepSourceIds[type].has(item.sourceId)) return true;
+      const label = type === 'posts' ? '删除经验贴' : '删除入面信息';
+      const school = findUniversity(item.university)?.name || item.university;
+      const author = authorsById.get(item.authorId)?.name || item.authorId;
+      console.log(`${label}：${school} · ${author} · ${item.year} ${item.batch}（填写ID：${item.sourceId}）`);
+      deleted[type].add(item.id);
+      if (type === 'posts') {
+        for (const { path } of item.attachments || []) {
+          if (wpsAttachment.test(path)) removedFiles.add('public' + path);
+        }
+      }
+      return false;
+    });
+  }
+  if (deleted.posts.size || deleted.shortlists.size) {
+    const referenced = new Set([...content.posts, ...content.shortlists].map(item => item.authorId));
+    content.authors = content.authors.filter(author => {
+      if (referenced.has(author.id)) return true;
+      console.log(`清理无引用作者：${author.name}（${author.grade || '未填年级'}）`);
+      deleted.authors.add(author.id);
+      return false;
+    });
+  }
+  return { deleted, removedFiles };
+}
+
+function importRows(content, rows, candidates, uploads, syncScope) {
+  const { deleted, removedFiles } = syncDeletions(content, syncScope);
   const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
   const initialIds = { posts: new Set(content.posts.map(p => p.id)), shortlists: new Set(content.shortlists.map(s => s.id)) };
   const bySource = {
@@ -338,7 +375,7 @@ function importRows(content, rows, candidates, uploads) {
     if (cKey) byContent[type].set(cKey, created);
     content[type].push(created);
   }
-  return updated;
+  return { updated, deleted, removedFiles };
 }
 
 function build(cwd) {
@@ -350,12 +387,14 @@ function build(cwd) {
 
 // With --dir, compile only trusted project sources, using the isolated JSON files.
 // Never execute scripts from the input directory or replace live content for a test.
-function isolatedBuild(directory) {
+function isolatedBuild(directory, removedFiles) {
   const stage = mkdtempSync(join(root, '.wps-build-'));
   try {
     for (const path of ['app', 'components', 'lib', 'public', 'package.json', 'tsconfig.json', 'next.config.ts', 'scripts/build.mjs', 'content/site.json']) {
       cpSync(join(root, path), join(stage, path), { recursive: true });
     }
+    // The project's public/ may contain a copy of an attachment removed in the sandbox.
+    for (const path of removedFiles) rmSync(join(stage, path), { force: true });
     for (const path of paths) cpSync(join(directory, path), join(stage, path));
     const attachments = join(directory, 'public/files');
     if (existsSync(attachments)) cpSync(attachments, join(stage, 'public/files'), { recursive: true });
@@ -363,11 +402,18 @@ function isolatedBuild(directory) {
   } finally { rmSync(stage, { recursive: true, force: true, maxRetries: 3 }); }
 }
 
-function save(directory, originals, content, stagedFiles, isolated) {
+function save(directory, originals, content, stagedFiles, removedFiles, isolated) {
   mkdirSync(join(directory, 'content'), { recursive: true });
   const written = [];
   const writtenFiles = [];
+  const deletedFiles = [];
   try {
+    for (const path of removedFiles) {
+      const file = join(directory, path);
+      if (!existsSync(file)) continue;
+      deletedFiles.push({ file, original: readFileSync(file) });
+      rmSync(file, { force: true });
+    }
     if (stagedFiles.size) mkdirSync(join(directory, 'public/files'), { recursive: true });
     for (const [path, bytes] of stagedFiles) {
       const file = join(directory, path);
@@ -388,10 +434,10 @@ function save(directory, originals, content, stagedFiles, isolated) {
       try { renameSync(temp, file); } finally { rmSync(temp, { force: true }); }
       written.push({ file, original });
     }
-    if (isolated) isolatedBuild(directory);
+    if (isolated) isolatedBuild(directory, removedFiles);
     else build(directory);
   } catch (error) {
-    for (const { file, original } of [...written, ...writtenFiles]) {
+    for (const { file, original } of [...written, ...writtenFiles, ...deletedFiles]) {
       if (original === null) rmSync(file, { force: true });
       else writeFileSync(file, original);
     }
@@ -403,8 +449,9 @@ function git(args, capture = false) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: capture ? 'pipe' : 'inherit' })?.trim();
 }
 
-function publish(addedFiles) {
-  const publishPaths = [...paths, ...addedFiles];
+function publish(addedFiles, removedFiles) {
+  const tracked = removedFiles.size ? git(['ls-files', '--', ...removedFiles], true).split('\n').filter(Boolean) : [];
+  const publishPaths = [...new Set([...paths, ...addedFiles, ...tracked])];
   git(['add', '--', ...publishPaths]);
   git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...publishPaths]);
   try {
@@ -470,6 +517,7 @@ async function main() {
     counts[key] = data.length;
   });
   const rows = [];
+  const syncScope = { syncedTypes: new Set(), keepSourceIds: { posts: new Set(), shortlists: new Set() } };
   let skipped = 0;
   console.log(values['dry-run'] ? '【只读预览】不会修改文件。' : '正在检查投稿…');
   for (const { name: filename, mtime } of inputs) {
@@ -480,34 +528,45 @@ async function main() {
       console.log('检查 ' + label);
       processSheet(data, (parsed, line) => {
         rows.push({ ...parsed, location: label + ' 第 ' + line + ' 行', sourceFile: filename, fileMtime: mtime, skip: reason => skip(line, reason) });
-      }, skip, warning => console.log('注意：' + warning));
+      }, skip, warning => console.log('注意：' + warning), ({ syncedTypes, keepSourceIds }) => {
+        for (const type of syncedTypes) syncScope.syncedTypes.add(type);
+        for (const type of formTypes) {
+          for (const id of keepSourceIds[type]) syncScope.keepSourceIds[type].add(id);
+        }
+      });
     }
   }
   const candidates = scanFiles(join(inbox, 'files'), rows);
   const uploads = new Map();
-  const updated = importRows(content, rows, candidates, uploads);
+  const { updated, deleted, removedFiles } = importRows(content, rows, candidates, uploads, syncScope);
   const stagedFiles = new Map();
   const addedFiles = new Set();
   for (const post of content.posts) {
     for (const attachment of post.attachments || []) {
-      if (!/^\/files\/wps-[a-f0-9]{16}\.[a-z0-9]+$/.test(attachment.path)) continue;
+      if (!wpsAttachment.test(attachment.path)) continue;
       const path = 'public' + attachment.path;
+      removedFiles.delete(path);
       const file = join(directory, path);
       const bytes = uploads.get(path);
       if (bytes && (!existsSync(file) || !readFileSync(file).equals(bytes))) stagedFiles.set(path, bytes);
-      addedFiles.add(path);
+      if (bytes || existsSync(file)) addedFiles.add(path);
     }
   }
-  const [authors, posts, shortlists] = files.map(key => content[key].length - counts[key]);
+  const [authors, posts, shortlists] = files.map(key => content[key].length - counts[key] + deleted[key].size);
   const summary = [
     '新增作者 ' + authors, '补全作者 ' + updated.authors.size,
     '新增经验贴 ' + posts, ...(updated.posts.size ? ['补全经验贴 ' + updated.posts.size] : []),
     '新增入面信息 ' + shortlists, ...(updated.shortlists.size ? ['补全入面信息 ' + updated.shortlists.size] : []),
     '跳过 ' + skipped,
     '新增附件 ' + stagedFiles.size,
+    ...(deleted.posts.size ? ['删除经验贴 ' + deleted.posts.size] : []),
+    ...(deleted.shortlists.size ? ['删除入面信息 ' + deleted.shortlists.size] : []),
+    ...(deleted.authors.size ? ['清理作者 ' + deleted.authors.size] : []),
+    ...(removedFiles.size ? ['清理附件 ' + removedFiles.size] : []),
   ];
   console.log(summary.join('，') + '。');
-  if (!stagedFiles.size && !authors && !updated.authors.size && !posts && !updated.posts.size && !shortlists && !updated.shortlists.size) {
+  if (!stagedFiles.size && !removedFiles.size && !authors && !posts && !shortlists &&
+      !files.some(key => updated[key].size || deleted[key].size)) {
     console.log('没有需要写入的内容。');
     return noChanges();
   }
@@ -521,9 +580,9 @@ async function main() {
     }
     git(['remote', 'get-url', 'origin'], true);
   }
-  save(directory, originals, content, stagedFiles, values.dir !== undefined);
+  save(directory, originals, content, stagedFiles, removedFiles, values.dir !== undefined);
   console.log('导入完成，构建通过。');
-  if (values.push) publish(addedFiles);
+  if (values.push) publish(addedFiles, removedFiles);
 }
 
 main().catch(error => { console.error('导入失败：' + error.message); process.exitCode = 1; });

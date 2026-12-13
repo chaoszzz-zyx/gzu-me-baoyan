@@ -173,10 +173,13 @@ export function majorId(value) {
   }, '专业通道');
 }
 
-function convert(row, headers) {
+function submissionType(value) {
+  return choose(value, { posts: /经验|^post$/, shortlists: /入面|未参营|^shortlist$/ }, '投稿类型');
+}
+
+function convert(row, headers, explicit) {
   clean(row);
-  const explicit = row.type && choose(row.type, { post: /经验|^post$/, shortlist: /入面|未参营|^shortlist$/ }, '投稿类型');
-  const isPost = explicit ? explicit === 'post' : Boolean(row.process || row.interview ||
+  const isPost = explicit ? explicit === 'posts' : Boolean(row.process || row.interview ||
     (headers.includes('process') || headers.includes('interview')) && !row.college && !row.note);
   if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
   const major = row.major ? majorId(row.major) : '';
@@ -205,21 +208,31 @@ function convert(row, headers) {
   };
 }
 
-export function processSheet(data, accept, skip, warn = () => {}) {
+export function processSheet(data, accept, skip, warn = () => {}, onMeta = () => {}) {
+  const syncedTypes = new Set();
+  const keepSourceIds = { posts: new Set(), shortlists: new Set() };
   const start = data.findIndex(cells => {
     const keys = cells.map(c => column(c, false));
     return keys.includes('university') && keys.includes('batch');
   });
-  if (start < 0) return skip(1, '未找到包含目标高校和批次的表头');
+  if (start < 0) {
+    skip(1, '未找到包含目标高校和批次的表头');
+    return onMeta({ hasSourceId: false, syncedTypes, keepSourceIds });
+  }
   const hasPublicName = data[start].some(c => /公开展示|显示名|作者姓名|投稿人姓名/.test(norm(c)));
   const headers = data[start].map(c => column(c, hasPublicName));
+  const hasSourceId = headers.includes('sourceId');
+  const sheetType = headers.includes('type') ? null
+    : headers.includes('process') || headers.includes('interview') ? 'posts' : 'shortlists';
+  if (hasSourceId && sheetType) syncedTypes.add(sheetType);
   if (!headers.includes('status')) warn('未检测到审核状态列，将导入全部有效行。请确认已删除未通过的投稿。');
   for (let i = start + 1; i < data.length; i++) {
     const cells = data[i];
     if (!cells.some(c => c != null && c !== '')) continue;
+    const row = { uploadFiles: [] };
+    let rejected = false;
     let parsed;
     try {
-      const row = { uploadFiles: [] };
       let uploadUrl = '';
       headers.forEach((key, index) => {
         if (!key) return;
@@ -232,12 +245,27 @@ export function processSheet(data, accept, skip, warn = () => {}) {
           }
           return;
         }
-        if (key === 'status' && !/^(通过|已通过|是|1|ok|yes)$/i.test(value)) throw Error('审核未通过或状态为空');
+        if (key === 'status' && !/^(通过|已通过|是|1|ok|yes)$/i.test(value)) rejected = true;
         if (value && !row[key]) row[key] = value;
       });
+      // A mixed sheet can revoke the last row of a type, even with no accepted rows.
+      const type = row.type ? submissionType(row.type) : hasSourceId && sheetType;
+      if (hasSourceId && type) syncedTypes.add(type);
+      if (rejected) throw Error('审核未通过或状态为空');
       if (placeholder(row.cloudUrl) || emptyOrNone(row.cloudUrl)) row.cloudUrl = uploadUrl;
-      parsed = convert(row, headers);
-    } catch (error) { skip(i + 1, error.message); continue; }
+      parsed = convert(row, headers, type);
+    } catch (error) {
+      if (!rejected && row.sourceId) {
+        for (const type of sheetType ? [sheetType] : Object.keys(keepSourceIds)) keepSourceIds[type].add(row.sourceId);
+      }
+      skip(i + 1, rejected ? '审核未通过或状态为空' : error.message);
+      continue;
+    }
+    if (parsed.sourceId) {
+      syncedTypes.add(parsed.type);
+      keepSourceIds[parsed.type].add(parsed.sourceId);
+    }
     accept(parsed, i + 1);
   }
+  onMeta({ hasSourceId, syncedTypes, keepSourceIds });
 }

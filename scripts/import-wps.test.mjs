@@ -107,6 +107,119 @@ const uploadHeaders = ['填写ID', '专业通道', '目标高校', '昵称', '�
   ...Array.from({ length: 10 }, (_, i) => '可以用上的复试资料:文件_' + (i + 1))];
 const submission = ['id123', '机自', '浙大', '小周', '夏令营', 2026, '流程', '真题'];
 
+test('混合表按投稿类型同步，审核拒绝优先，其他错误保护两类填写ID', () => {
+  const metadata = [];
+  const inspect = data => processSheet(data, () => {}, () => {}, undefined, meta => metadata.push(meta));
+  inspect([['审核状态', '投稿类型', ...uploadHeaders],
+    ['待审', '入面', 's1'], ['通过', '经验', ...submission],
+    ['通过', '错误类型', 'bad'], ['通过', '经验', 'missing'],
+  ]);
+  inspect([uploadHeaders]);
+  inspect([uploadHeaders.slice(1), submission.slice(1)]);
+  inspect([['填写ID', '无效表头']]);
+  assert.deepEqual(metadata[0].syncedTypes, new Set(['posts', 'shortlists']));
+  assert.deepEqual(metadata[0].keepSourceIds, {
+    posts: new Set(['id123', 'bad', 'missing']), shortlists: new Set(['bad', 'missing']),
+  });
+  assert.deepEqual(metadata[1].syncedTypes, new Set(['posts']));
+  for (const meta of metadata.slice(2)) {
+    assert.equal(meta.hasSourceId, false);
+    assert.equal(meta.syncedTypes.size, 0);
+  }
+});
+
+test('只同步经验表，预览只读，删除孤立作者和附件，保留共享附件、手工文件和入面记录', t => {
+  const { inbox, content, published, run, snapshot } = sandbox(t);
+  const postsFile = join(inbox, '保研经验投稿.xlsx');
+  const shortlistFile = join(inbox, '入面信息投稿.xlsx');
+  const survivor = ['p2', '机自', '华科', '小张', ...submission.slice(4), '共享.pdf'];
+  mkdirSync(join(inbox, 'files'));
+  writeFileSync(join(inbox, 'files/独有.pdf'), 'unique');
+  writeFileSync(join(inbox, 'files/共享.pdf'), 'shared');
+  writeFileSync(postsFile, workbook([uploadHeaders, [...submission, '独有.pdf', '共享.pdf'], survivor]));
+  writeFileSync(shortlistFile, workbook([uploadHeaders.slice(0, 6), ['s1', '工设', '浙大', '小林', '九推', 2026]]));
+  assert.match(run(), /构建通过/);
+  const [authors, posts, shortlists] = snapshot().map(value => JSON.parse(value));
+  assert.deepEqual([authors.length, posts.length, shortlists.length], [3, 2, 1]);
+  const [unique, shared] = posts[0].attachments.map(a => join(published, a.path.slice('/files/'.length)));
+  const manual = 'zju-interview-guide.pdf';
+  writeFileSync(join(published, manual), 'manual');
+  posts[0].attachments.push({ type: 'file', name: manual, path: '/files/' + manual });
+  writeFileSync(join(content, 'posts.json'), JSON.stringify(posts));
+  rmSync(shortlistFile);
+  writeFileSync(postsFile, workbook([uploadHeaders, survivor]));
+  const before = snapshot();
+  const preview = run(['--dry-run']);
+  assert.match(preview, /删除经验贴：浙江大学 · 小周 · 2026 夏令营（填写ID：id123）/);
+  assert.match(preview, /清理无引用作者：小周/);
+  assert.match(preview, /新增经验贴 0.*删除经验贴 1，清理作者 1，清理附件 1/);
+  assert.doesNotMatch(preview, /没有需要写入|删除入面信息/);
+  assert.deepEqual(snapshot(), before);
+  assert.equal(readFileSync(unique, 'utf8'), 'unique');
+
+  // A broken reference on the untouched form must fail the build after file removal.
+  const shortlistPath = join(content, 'shortlists.json');
+  writeFileSync(shortlistPath, JSON.stringify([{ ...shortlists[0], authorId: 'missing' }]));
+  const invalid = snapshot();
+  assert.match(run([], false), /已回滚/);
+  assert.deepEqual(snapshot(), invalid);
+  assert.equal(readFileSync(unique, 'utf8'), 'unique');
+  writeFileSync(shortlistPath, before[2]);
+
+  assert.match(run(), /构建通过/);
+  const after = snapshot();
+  assert.deepEqual(after.map(value => JSON.parse(value)), [
+    authors.filter(a => a.id !== posts[0].authorId), [posts[1]], shortlists,
+  ]);
+  assert.ok(!existsSync(unique));
+  assert.equal(readFileSync(shared, 'utf8'), 'shared');
+  assert.equal(readFileSync(join(published, manual), 'utf8'), 'manual');
+  assert.match(run(), /没有需要写入/);
+  assert.deepEqual(snapshot(), after);
+});
+
+test('撤销入面审核仅删除对应记录，保留同作者同填写ID的经验贴', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const postFile = join(inbox, '保研经验投稿.xlsx');
+  const submit = status => writeFileSync(join(inbox, '入面信息投稿.xlsx'), workbook([
+    ['审核状态', ...uploadHeaders.slice(0, 6)], [status, ...submission.slice(0, 6)],
+  ]));
+  writeFileSync(postFile, workbook([uploadHeaders, submission]));
+  submit('通过');
+  run();
+  const before = snapshot();
+  assert.equal(JSON.parse(before[2]).length, 1);
+  rmSync(postFile);
+  submit('未通过');
+  const log = run();
+  assert.match(log, /删除入面信息：浙江大学 · 小周/);
+  assert.match(log, /删除入面信息 1/);
+  assert.deepEqual(snapshot().slice(0, 2), before.slice(0, 2));
+  assert.deepEqual(JSON.parse(snapshot()[2]), []);
+});
+
+test('高校拼写错误、无填写ID的表格和手工记录均不会导致误删', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const path = join(inbox, '保研经验投稿.xlsx');
+  const legacy = ['机自', '华科', '小林', ...submission.slice(4)];
+  writeFileSync(path, workbook([uploadHeaders, submission, ['', ...legacy]]));
+  run();
+  const before = snapshot();
+  const [post, manual] = JSON.parse(before[1]);
+  assert.equal(post.sourceId, 'id123');
+  assert.equal(manual.sourceId, undefined);
+  writeFileSync(path, workbook([uploadHeaders, submission.with(2, '不存在的大学')]));
+  const typo = run();
+  assert.match(typo, /目标高校未匹配/);
+  assert.match(typo, /没有需要写入/);
+  writeFileSync(path, workbook([uploadHeaders.slice(1), legacy]));
+  assert.match(run(), /没有需要写入/);
+  assert.deepEqual(snapshot(), before);
+  writeFileSync(path, workbook([uploadHeaders]));
+  assert.match(run(), /删除经验贴 1/);
+  assert.deepEqual(JSON.parse(snapshot()[1]), [manual]);
+});
+
 test('十列上传文件按顺序去重，网盘列优先，入面信息忽略附件', () => {
   const names = Array.from({ length: 10 }, (_, i) => i + '.pdf');
   const rows = [];
