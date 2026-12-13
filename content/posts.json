@@ -48,7 +48,13 @@
     "entrance": "打车可直接进校（展示预约码即可，入面后老师会帮忙预约）",
     "other_tip": "",
     "date": "2026-12-13",
-    "attachments": [],
+    "attachments": [
+      {
+        "type": "file",
+        "name": "浙大机械.pdf",
+        "path": "/files/wps-ca3f7ddb561b9b5c.pdf"
+      }
+    ],
     "authorId": "author-da8e85eb8a0844ba02a3bbe1",
     "sourceId": "20261213122303942381949",
     "interview_level": "专硕"
@@ -104,7 +110,18 @@
     "entrance": "步行入校，可以打车至南京大学苏州校区东校区东门，进门左手边就是南雍楼，其他门可以骑共享单车",
     "other_tip": "面试候场期间会收电子设备，记得提前打印好复习资料心里更有底。\n主动争取联系到老师会有一定作用，结果非常偏本科bg面，不要灰心，积极候补",
     "date": "2026-12-13",
-    "attachments": [],
+    "attachments": [
+      {
+        "type": "file",
+        "name": "111_文字提取排版版.docx",
+        "path": "/files/wps-0744ba5ca0e5f8e9.docx"
+      },
+      {
+        "type": "file",
+        "name": "附件3：南京大学苏州校区东区地图.pdf",
+        "path": "/files/wps-a5da9cff00e59522.pdf"
+      }
+    ],
     "authorId": "author-6df8bd4a38802a1b1b653976"
   },
   {
@@ -122,7 +139,18 @@
     "entrance": "步行凭预约码入校，导航至东南大学四牌楼校区南门，进门右手边就是中山院",
     "other_tip": "自我介绍可以尝试采用英文，会比中文介绍的更有优势，还可以规避英文问答。\n面试候场期间很压抑，可以把握好时间透透风。",
     "date": "2026-12-13",
-    "attachments": [],
+    "attachments": [
+      {
+        "type": "file",
+        "name": "面试抽题真题（23-25年，含参考解答）.pdf",
+        "path": "/files/wps-66f2035a0ae89840.pdf"
+      },
+      {
+        "type": "file",
+        "name": "往年题目规律总结及2026考察预测.pdf",
+        "path": "/files/wps-3f9c7761f0b3fddb.pdf"
+      }
+    ],
     "authorId": "author-6df8bd4a38802a1b1b653976"
   },
   {
