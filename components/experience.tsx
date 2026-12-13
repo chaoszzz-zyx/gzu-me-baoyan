@@ -16,17 +16,52 @@ import { ShortlistSection } from './shortlists';
 
 type PostContent = Pick<Post, 'process' | 'interview' | (typeof tipFields)[number][0]>;
 const tipIcons = { transport: Bus, hotel: Hotel, entrance: DoorOpen, other_tip: Lightbulb };
-const lines = (text: string) => text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+const listMarker = /^(?:(\d+)[.、)）]|[(（](\d+)[)）]|([①-⑳])|([一二三四五六七八九十]+)[、.．]|([-*•·])\s+)\s*(.+)$/;
+const headingPattern = /(?:[:：]\s*(?:[（(][^）)]+[）)])?\s*)$/;
+
+type NoteItem = { kind: 'heading' | 'text'; text: string } | { kind: 'item'; marker: string; text: string };
+function parseBlocks(raw: string): NoteItem[][] {
+  return raw.trim().split(/\r?\n\s*\r?\n/).map((block) => {
+    const rows = block.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    return rows.map((line, index): NoteItem => {
+      const match = line.match(listMarker);
+      if (match) {
+        const marker = match[1] || match[2] || match[3] || match[4] || '•';
+        return { kind: 'item', marker, text: match[6] };
+      }
+      const nextIsItem = index + 1 < rows.length && listMarker.test(rows[index + 1]);
+      if ((headingPattern.test(line) && line.length <= 40) || (nextIsItem && line.length <= 36)) {
+        return { kind: 'heading', text: line };
+      }
+      return { kind: 'text', text: line };
+    });
+  }).filter((block) => block.length > 0);
+}
+
+function FormattedNotes({ text, timeline = false }: { text: string; timeline?: boolean }) {
+  const blocks = parseBlocks(text);
+  const simpleSteps = timeline && blocks.length === 1 && blocks[0].length >= 2
+    && blocks[0].every((item) => item.kind === 'text' && item.text.length <= 80);
+  if (simpleSteps) {
+    return <ol className="timeline">{blocks[0].map((item, index) => <li key={index}>{item.text}</li>)}</ol>;
+  }
+  return <div className="note-blocks">{blocks.map((block, blockIndex) => (
+    <div className="note-block" key={blockIndex}>{block.map((item, itemIndex) =>
+      item.kind === 'heading' ? <div className="note-heading" key={itemIndex}>{item.text}</div>
+        : item.kind === 'item' ? <div className="note-item" key={itemIndex}><span className="note-marker" aria-hidden="true">{item.marker}</span><span>{item.text}</span></div>
+          : <p className="note-text" key={itemIndex}>{item.text}</p>
+    )}</div>
+  ))}</div>;
+}
 
 export function StructuredContent({ post, fold = false }: { post: PostContent; fold?: boolean }) {
   const tips = tipFields.filter(([key]) => post[key]);
-  const process = lines(post.process);
-  const questions = lines(post.interview);
+  const lineCount = (value: string) => value.split(/\r?\n/).filter((line) => line.trim()).length;
   const body = useRef<HTMLDivElement>(null);
   const id = useId();
   const [height, setHeight] = useState(0);
   const [open, setOpen] = useState(false);
-  const long = fold && (process.length + questions.length > 7 || post.process.length + post.interview.length > 255);
+  const long = fold && (lineCount(post.process) + lineCount(post.interview) > 7 || post.process.length + post.interview.length > 255);
   useEffect(() => {
     if (!long || !body.current) return;
     const element = body.current;
@@ -39,9 +74,8 @@ export function StructuredContent({ post, fold = false }: { post: PostContent; f
   const canFold = long && (!height || height > 340);
   return <><div id={id} className={canFold ? 'post-fold' : undefined} data-expanded={open} style={canFold && open && height ? { maxHeight: height } : undefined}>
     <div className="structured" ref={body}>
-    <section><h3><ClipboardList size={18} />考核流程</h3><ol className="timeline">{process.map((line, index) => <li key={index}>{line}</li>)}</ol></section>
-    <section><h3><MessageSquareText size={18} />面试真题回忆</h3><ol className="question-list">{questions.map((line, index) =>
-      <li key={index}><span aria-hidden="true">{index + 1}</span>{line.replace(/^\s*(?:[•·]|\d+[.、)]|[-*]\s)\s*/, '')}</li>)}</ol></section>
+    <section><h3><ClipboardList size={18} />考核流程</h3><FormattedNotes text={post.process} timeline /></section>
+    <section><h3><MessageSquareText size={18} />面试真题回忆</h3><FormattedNotes text={post.interview} /></section>
     {tips.length > 0 && <aside className="warm-tip"><h3><Lightbulb size={18} />暖心提示</h3>
       <dl>{tips.map(([key, label]) => { const Icon = tipIcons[key]; return <div key={key}><dt><Icon size={15} />{label}</dt><dd>{post[key]}</dd></div>; })}</dl>
     </aside>}
