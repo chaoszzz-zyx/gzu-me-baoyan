@@ -14,8 +14,8 @@ export function ShortlistSection({ records, register }: {
   const selected = records.find((record) => record.id === viewing);
   return <section className="shortlist-section" id="shortlists" aria-labelledby="shortlists-heading">
     <div className="shortlist-heading">
-      <div><h2 id="shortlists-heading">入营门槛参考 · 入面未参营</h2>
-        <p>{records.length ? '同学自报的入面背景，供申请时参考。' : '这个批次暂无入面未参营记录。'}</p></div>
+      <div><h2 id="shortlists-heading">入营门槛参考</h2>
+        <p>{records.length ? '同学自报的入面背景，供申请时参考。' : '这个批次暂无入面记录。'}</p></div>
       <ContributionLink href={register} className="button button-outline shortlist-register"><Plus size={16} aria-hidden="true" />分享入面信息</ContributionLink>
     </div>
     {!!records.length && <div className="shortlist-grid">{records.map((record) => {

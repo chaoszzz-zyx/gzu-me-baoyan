@@ -79,7 +79,7 @@ async function verify(basePath) {
       const detail = html['/majors/jizi/' + school + '/'];
       const matches = item => item.major === 'jizi' && item.university === school;
       if (!posts.some(matches)) assert.ok(detail.includes('这个批次还没有经验分享'));
-      if (!shortlists.some(matches)) assert.ok(detail.includes('这个批次暂无入面未参营记录'));
+      if (!shortlists.some(matches)) assert.ok(detail.includes('这个批次暂无入面记录'));
       for (const post of posts.filter(matches)) {
         assert.ok(detail.includes('id="post-' + post.id + '"'));
         assert.ok(detail.includes('考核流程'));
