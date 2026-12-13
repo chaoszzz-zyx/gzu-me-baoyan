@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
+import { unzipSync } from 'fflate';
 import { parseArgs } from 'node:util';
 import { backgroundFields } from '../lib/catalog.ts';
-import { majorId, norm, processSheet, sheets } from './wps-rows.mjs';
+import { emptyOrNone, majorId, norm, processSheet, sheets } from './wps-rows.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const files = ['authors', 'posts', 'shortlists'];
@@ -20,7 +21,111 @@ function degree(value) {
   return key;
 }
 const fieldKeys = ['grade', ...backgroundFields.map(([key]) => key)];
-const emptyOrNone = value => /^(?:|无|暂无|没有|none|n\/a|-|—)$/.test(norm(value).replace(/[。.]+$/g, ''));
+const normName = s => s.normalize('NFKC').trim().toLowerCase();
+const basename = s => s.split(/[\\/]/).at(-1).trim();
+const maxSize = 20 * 1024 * 1024;
+const images = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const documents = new Set(['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.txt', '.md', '.zip', '.rar', '.7z']);
+const ignored = name => /^(?:~\$|\.DS_Store$|Thumbs\.db$)/i.test(name);
+const prefixed = (name, target) => name.endsWith(target) && /[_· )】\-]/.test(name.at(-target.length - 1) ?? '');
+
+function filenameDecoder(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { return new TextDecoder('gb18030').decode(bytes); }
+}
+
+function scanFiles(dir, rows) {
+  const targets = new Set(rows.flatMap(row => row.uploadFiles.map(name => normName(basename(name)))));
+  const candidates = [];
+  if (!targets.size || !existsSync(dir)) return candidates;
+  const requested = key => targets.has(key) || [...targets].some(target => prefixed(key, target));
+
+  // Index ZIP metadata first. Only inflate a selected entry, after checking its size.
+  function archive(path, relative) {
+    const entries = [];
+    try {
+      const data = readFileSync(path);
+      let index = 0;
+      unzipSync(data, { filenameDecoder, filter({ name, originalSize, size, compression }) {
+        const position = index++;
+        const base = basename(name);
+        const key = normName(base);
+        if (!base || /(^|[\\/])__MACOSX[\\/]/.test(name) || ignored(base) || !requested(key)) return false;
+        entries.push({
+          key, relative: relative + '/' + name, size: compression ? originalSize : size,
+          read() {
+            let current = 0;
+            const files = unzipSync(data, { filenameDecoder, filter: () => current++ === position });
+            return Buffer.from(files[name]);
+          },
+        });
+        return false;
+      } });
+      candidates.push(...entries);
+    } catch {
+      console.log('提示：无法读取压缩包「' + relative + '」，请解压到 inbox/files/ 后重试。');
+    }
+  }
+
+  function walk(folder) {
+    for (const item of readdirSync(join(dir, folder), { withFileTypes: true })) {
+      if (ignored(item.name)) continue;
+      const relative = join(folder, item.name);
+      if (item.isDirectory()) walk(relative);
+      if (!item.isFile()) continue;
+      const path = join(dir, relative);
+      const key = normName(item.name);
+      if (requested(key)) candidates.push({ key, relative, size: statSync(path).size, read: () => readFileSync(path) });
+      else if (!folder && key.endsWith('.zip')) archive(path, relative);
+    }
+  }
+  walk('');
+  return candidates;
+}
+
+function resolveUpload(target, row, candidates, uploads) {
+  const name = basename(target);
+  const key = normName(name);
+  const ext = extname(name).toLowerCase();
+  const warn = message => console.log('提示：' + row.location + '附件「' + name + '」' + message);
+  if (!images.has(ext) && !documents.has(ext)) return warn('不支持的附件类型：' + ext);
+  let matches = candidates.filter(file => file.key === key);
+  if (!matches.length) matches = candidates.filter(file => prefixed(file.key, key));
+  if (!matches.length) return warn('尚未放入 inbox/files/，已暂跳过该附件（下载放入后重新双击即可自动补全）。');
+  for (const hint of [row.sourceId, row.author.name]) {
+    if (!hint || matches.length === 1) continue;
+    const preferred = matches.filter(file => normName(file.relative).includes(normName(hint)));
+    if (preferred.length) matches = preferred;
+  }
+  let bytes, digest;
+  for (const file of matches) {
+    if (!file.size) return warn('为空，已跳过。');
+    if (file.size > maxSize) return warn('超过 20 MB，建议上传网盘并在表单填写网盘链接');
+    let data;
+    try { data = file.read(); }
+    catch { return warn('读取失败，请检查文件或解压到 inbox/files/ 后重试。'); }
+    if (data.length !== file.size) return warn('大小不符，请检查文件后重试。');
+    const hash = createHash('sha256').update(data).digest('hex');
+    if (digest && digest !== hash) return warn('匹配到多个同名文件，请仅保留一份或按姓名/填写ID分文件夹存放');
+    digest = hash;
+    bytes ??= data;
+  }
+  const path = '/files/wps-' + digest.slice(0, 16) + ext;
+  uploads.set('public' + path, bytes);
+  return { type: images.has(ext) ? 'image' : 'file', name, path };
+}
+
+function mergeAttachments(previous, incoming) {
+  const local = previous.filter(a => a.type !== 'cloud');
+  for (const item of incoming) {
+    if (item.type === 'cloud') continue;
+    let index = local.findIndex(a => a.path === item.path);
+    if (index < 0) index = local.findIndex(a => normName(a.name) === normName(item.name));
+    if (index < 0) local.push(item);
+    else local[index] = item;
+  }
+  return [...local, ...incoming.filter(a => a.type === 'cloud')];
+}
 
 function fingerprint(item) {
   const details = 'process' in item ? [item.process, item.interview] : [item.college, item.note];
@@ -55,11 +160,9 @@ function mergeEntry(existing, incoming, type, sourceId) {
     changed = true;
   }
   if (type === 'posts') {
-    const localFiles = (existing.attachments || []).filter(a => a.type !== 'cloud');
-    const prevCloud = (existing.attachments || []).filter(a => a.type === 'cloud');
-    const nextCloud = incoming.attachments || [];
-    if (JSON.stringify(prevCloud) !== JSON.stringify(nextCloud)) {
-      existing.attachments = [...localFiles, ...nextCloud];
+    const combined = mergeAttachments(existing.attachments || [], incoming.attachments || []);
+    if (JSON.stringify(existing.attachments || []) !== JSON.stringify(combined)) {
+      existing.attachments = combined;
       changed = true;
     }
   }
@@ -165,7 +268,7 @@ function mergeProfiles(content, rows, bySource) {
   return profiles;
 }
 
-function importRows(content, rows) {
+function importRows(content, rows, candidates, uploads) {
   const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
   const initialIds = { posts: new Set(content.posts.map(p => p.id)), shortlists: new Set(content.shortlists.map(s => s.id)) };
   const bySource = {
@@ -181,7 +284,8 @@ function importRows(content, rows) {
     posts: new Map(content.posts.map(p => [contentKey(p), p]).filter(([k]) => k)),
     shortlists: new Map(content.shortlists.map(s => [contentKey(s), s]).filter(([k]) => k)),
   };
-  for (const { author, type, sourceId, entry, skip } of rows) {
+  for (const row of rows) {
+    const { author, type, sourceId, entry, skip } = row;
     const group = profiles.get(author);
     if (!group) { skip('存在多位同名作者，请补充年级和本科专业'); continue; }
     const { person, original } = group;
@@ -201,6 +305,10 @@ function importRows(content, rows) {
       content.authors.push(person);
     }
     entry.authorId = person.id;
+    if (row.uploadFiles.length) {
+      const local = row.uploadFiles.map(name => resolveUpload(name, row, candidates, uploads)).filter(Boolean);
+      entry.attachments = mergeAttachments([], [...local, ...entry.attachments]);
+    }
     const slot = slotKey(entry);
     const cKey = contentKey(entry);
     const existing = (sourceId && bySource[type].get(sourceId))
@@ -249,14 +357,26 @@ function isolatedBuild(directory) {
       cpSync(join(root, path), join(stage, path), { recursive: true });
     }
     for (const path of paths) cpSync(join(directory, path), join(stage, path));
+    const attachments = join(directory, 'public/files');
+    if (existsSync(attachments)) cpSync(attachments, join(stage, 'public/files'), { recursive: true });
     build(stage);
   } finally { rmSync(stage, { recursive: true, force: true, maxRetries: 3 }); }
 }
 
-function save(directory, originals, content, isolated) {
+function save(directory, originals, content, stagedFiles, isolated) {
   mkdirSync(join(directory, 'content'), { recursive: true });
   const written = [];
+  const writtenFiles = [];
   try {
+    if (stagedFiles.size) mkdirSync(join(directory, 'public/files'), { recursive: true });
+    for (const [path, bytes] of stagedFiles) {
+      const file = join(directory, path);
+      const original = existsSync(file) ? readFileSync(file) : null;
+      const temp = file + '.wps-tmp';
+      writeFileSync(temp, bytes, { flag: 'wx' });
+      try { renameSync(temp, file); } finally { rmSync(temp, { force: true }); }
+      writtenFiles.push({ file, original });
+    }
     for (const [i, path] of paths.entries()) {
       const file = join(directory, path);
       const original = originals[i];
@@ -271,7 +391,7 @@ function save(directory, originals, content, isolated) {
     if (isolated) isolatedBuild(directory);
     else build(directory);
   } catch (error) {
-    for (const { file, original } of written) {
+    for (const { file, original } of [...written, ...writtenFiles]) {
       if (original === null) rmSync(file, { force: true });
       else writeFileSync(file, original);
     }
@@ -283,9 +403,10 @@ function git(args, capture = false) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: capture ? 'pipe' : 'inherit' })?.trim();
 }
 
-function publish() {
-  git(['add', '--', ...paths]);
-  git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...paths]);
+function publish(addedFiles) {
+  const publishPaths = [...paths, ...addedFiles];
+  git(['add', '--', ...publishPaths]);
+  git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...publishPaths]);
   try {
     git(['-c', 'http.version=HTTP/1.1', 'pull', '--rebase', 'origin', 'main']);
   } catch (error) {
@@ -358,20 +479,35 @@ async function main() {
       const skip = (line, reason) => { skipped++; console.log(label + ' 第 ' + line + ' 行：' + reason); };
       console.log('检查 ' + label);
       processSheet(data, (parsed, line) => {
-        rows.push({ ...parsed, sourceFile: filename, fileMtime: mtime, skip: reason => skip(line, reason) });
+        rows.push({ ...parsed, location: label + ' 第 ' + line + ' 行', sourceFile: filename, fileMtime: mtime, skip: reason => skip(line, reason) });
       }, skip, warning => console.log('注意：' + warning));
     }
   }
-  const updated = importRows(content, rows);
+  const candidates = scanFiles(join(inbox, 'files'), rows);
+  const uploads = new Map();
+  const updated = importRows(content, rows, candidates, uploads);
+  const stagedFiles = new Map();
+  const addedFiles = new Set();
+  for (const post of content.posts) {
+    for (const attachment of post.attachments || []) {
+      if (!/^\/files\/wps-[a-f0-9]{16}\.[a-z0-9]+$/.test(attachment.path)) continue;
+      const path = 'public' + attachment.path;
+      const file = join(directory, path);
+      const bytes = uploads.get(path);
+      if (bytes && (!existsSync(file) || !readFileSync(file).equals(bytes))) stagedFiles.set(path, bytes);
+      addedFiles.add(path);
+    }
+  }
   const [authors, posts, shortlists] = files.map(key => content[key].length - counts[key]);
   const summary = [
     '新增作者 ' + authors, '补全作者 ' + updated.authors.size,
     '新增经验贴 ' + posts, ...(updated.posts.size ? ['补全经验贴 ' + updated.posts.size] : []),
     '新增入面信息 ' + shortlists, ...(updated.shortlists.size ? ['补全入面信息 ' + updated.shortlists.size] : []),
     '跳过 ' + skipped,
+    '新增附件 ' + stagedFiles.size,
   ];
   console.log(summary.join('，') + '。');
-  if (!authors && !updated.authors.size && !posts && !updated.posts.size && !shortlists && !updated.shortlists.size) {
+  if (!stagedFiles.size && !authors && !updated.authors.size && !posts && !updated.posts.size && !shortlists && !updated.shortlists.size) {
     console.log('没有需要写入的内容。');
     return noChanges();
   }
@@ -385,9 +521,9 @@ async function main() {
     }
     git(['remote', 'get-url', 'origin'], true);
   }
-  save(directory, originals, content, values.dir !== undefined);
+  save(directory, originals, content, stagedFiles, values.dir !== undefined);
   console.log('导入完成，构建通过。');
-  if (values.push) publish();
+  if (values.push) publish(addedFiles);
 }
 
 main().catch(error => { console.error('导入失败：' + error.message); process.exitCode = 1; });

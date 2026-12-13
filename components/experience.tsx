@@ -120,8 +120,8 @@ function AttachmentList({ files }: { files: Attachment[] }) {
       const url = withBasePath(file.path);
       return file.type === 'image' ? <div className="attachment-image" key={key}>
         <button type="button" onClick={() => setIndex(images.indexOf(file))} aria-label={'放大查看 ' + file.name}><img src={url} alt={file.name} loading="lazy" /></button>
-        <a href={url} download><Image size={16} /><span>{file.name}</span><Download size={15} /></a>
-      </div> : <a href={url} download className="download-card" key={key}>
+        <a href={url} download={file.name}><Image size={16} /><span>{file.name}</span><Download size={15} /></a>
+      </div> : <a href={url} download={file.name} className="download-card" key={key}>
         <span className="file-icon"><FileText size={20} /></span><span className="file-details"><strong>{file.name}</strong>
           <small><b>{file.path.split('.').at(-1)?.toUpperCase()}</b>{file.size !== undefined && sizeLabel(file.size)}</small></span><Download size={18} />
       </a>;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
@@ -99,8 +100,117 @@ function sandbox(t) {
     return log;
   };
   for (const name of names) writeFileSync(join(content, name + '.json'), '[\r\n]\r\n');
-  return { inbox, content, run, snapshot };
+  return { inbox, content, run, snapshot, published: join(root, 'public/files') };
 }
+
+const uploadHeaders = ['填写ID', '专业通道', '目标高校', '昵称', '批次', '年份', '考核流程', '面试真题回忆',
+  ...Array.from({ length: 10 }, (_, i) => '可以用上的复试资料:文件_' + (i + 1))];
+const submission = ['id123', '机自', '浙大', '小周', '夏令营', 2026, '流程', '真题'];
+
+test('十列上传文件按顺序去重，网盘列优先，入面信息忽略附件', () => {
+  const names = Array.from({ length: 10 }, (_, i) => i + '.pdf');
+  const rows = [];
+  processSheet([
+    [...uploadHeaders, '网盘资料链接', '文件名称', '提取码'],
+    [...submission, ...names.slice(0, 9), '9.pdf\n 0.pdf\n同上\n暂无\n地图.png\nhttps://example.com/a',
+      'https://example.com/b', '资料', '1234'],
+    [...submission, 'https://example.com/c 提取码：abc', '无', '1'],
+    [...submission.slice(0, 6), '', '', '跳过.pdf'],
+  ].map((row, i) => [...row, ...Array(21 - row.length).fill(''), i === 0 ? '投稿类型' : i === 3 ? '入面' : '经验']),
+  row => rows.push(row), (_, reason) => assert.fail(reason));
+  assert.deepEqual(rows[0].uploadFiles, [...names, '地图.png']);
+  assert.deepEqual(rows[0].entry.attachments, [{ type: 'cloud', name: '资料', url: 'https://example.com/b', code: '1234' }]);
+  assert.deepEqual(rows[1].uploadFiles, []);
+  assert.equal(rows[1].entry.attachments[0].code, 'abc');
+  assert.deepEqual(rows[2].uploadFiles, []);
+});
+
+test('附件预览、嵌套目录与批量压缩包、补全、替换和构建失败回滚', t => {
+  const { inbox, content, run, snapshot, published } = sandbox(t);
+  const dir = join(inbox, 'files');
+  const put = (name, bytes) => writeFileSync(join(dir, name), bytes);
+  const url = (bytes, ext) => '/files/wps-' + createHash('sha256').update(bytes).digest('hex').slice(0, 16) + ext;
+  mkdirSync(join(dir, '下载'), { recursive: true });
+  put('下载/4_地图.PNG', 'png');
+  put('批量.zip', zipSync({ '资料/浙大机械.pdf': strToU8('pdf'), '__MACOSX/浙大机械.pdf': strToU8('ignore') }));
+  put('原件.zip', zipSync({ '缺失.docx': strToU8('private') }));
+  put('超限.pdf', Buffer.alloc(20 * 1024 * 1024 + 1));
+  put('空.txt', '');
+  put('程序.exe', 'unsafe');
+  put('网页.html', 'unsafe');
+  writeFileSync(join(inbox, '投稿.xlsx'), workbook([
+    [...uploadHeaders, '复试资料', '资料名称'],
+    [...submission, '浙大机械.pdf', '地图.png', '缺失.docx', '原件.zip', '超限.pdf', '空.txt',
+      '程序.exe', '网页.html', '', '', 'https://example.com/link', '云盘'],
+  ]));
+  const before = snapshot();
+  const preview = run(['--dry-run']);
+  assert.match(preview, /第 2 行附件「缺失.docx」尚未放入 inbox\/files\//);
+  assert.match(preview, /新增附件 3/);
+  assert.match(preview, /超过 20 MB/);
+  assert.match(preview, /空.txt」为空/);
+  for (const ext of ['exe', 'html']) assert.ok(preview.includes('不支持的附件类型：.' + ext));
+  assert.deepEqual(snapshot(), before);
+  assert.ok(!existsSync(published));
+  assert.match(run(), /构建通过/);
+  const after = snapshot();
+  const [post] = JSON.parse(after[1]);
+  assert.deepEqual(post.attachments, [
+    { type: 'file', name: '浙大机械.pdf', path: url('pdf', '.pdf') },
+    { type: 'image', name: '地图.png', path: url('png', '.png') },
+    { type: 'file', name: '原件.zip', path: url(readFileSync(join(dir, '原件.zip')), '.zip') },
+    { type: 'cloud', name: '云盘', url: 'https://example.com/link', code: '' },
+  ]);
+  const saved = attachment => readFileSync(join(published, attachment.path.slice('/files/'.length)));
+  assert.equal(saved(post.attachments[0]).toString(), 'pdf');
+  assert.equal(saved(post.attachments[1]).toString(), 'png');
+  assert.equal(readdirSync(published).length, 3);
+  assert.match(run(), /没有需要写入/);
+  rmSync(dir, { recursive: true });
+  assert.match(run(), /没有需要写入/);
+  assert.deepEqual(snapshot(), after);
+  mkdirSync(dir);
+  put('缺失.docx', 'docx');
+  put('浙大机械.pdf', 'corrected');
+  assert.match(run(), /补全经验贴 1/);
+  const posts = JSON.parse(snapshot()[1]);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].id, post.id);
+  assert.deepEqual(posts[0].attachments, [
+    { ...post.attachments[0], path: url('corrected', '.pdf') }, ...post.attachments.slice(1, 3),
+    { type: 'file', name: '缺失.docx', path: url('docx', '.docx') }, post.attachments[3],
+  ]);
+  const existing = readdirSync(published);
+  writeFileSync(join(content, 'authors.json'), '[{"id":"invalid id","name":"无效"}]');
+  put('地图.png', 'other');
+  const invalid = snapshot();
+  assert.match(run([], false), /已回滚/);
+  assert.deepEqual(snapshot(), invalid);
+  assert.deepEqual(readdirSync(published), existing);
+  assert.equal(saved(post.attachments[1]).toString(), 'png');
+});
+
+test('同名文件按填写ID、姓名和内容消歧，精确匹配优先于前缀', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const dir = join(inbox, 'files');
+  for (const folder of ['id123', '小周', '其他']) {
+    mkdirSync(join(dir, folder), { recursive: true });
+    for (const name of ['编号', '姓名', '相同']) {
+      if (name === '姓名' && folder === 'id123') continue;
+      writeFileSync(join(dir, folder, name + '.pdf'), name === '相同' ? 'same' : folder + name);
+    }
+  }
+  writeFileSync(join(dir, '其他', '1-歧义.pdf'), 'one');
+  writeFileSync(join(dir, '其他', '2-歧义.pdf'), 'two');
+  writeFileSync(join(dir, '4_编号.pdf'), 'prefix');
+  writeFileSync(join(dir, '损坏.zip'), 'bad');
+  writeFileSync(join(inbox, '投稿.xlsx'), workbook([uploadHeaders, [...submission, '编号.pdf', '姓名.pdf', '相同.pdf', '歧义.pdf']]));
+  const log = run();
+  assert.match(log, /匹配到多个同名文件/);
+  assert.match(log, /无法读取压缩包/);
+  const [post] = JSON.parse(snapshot()[1]);
+  assert.deepEqual(post.attachments.map(a => readFileSync(join(inbox, '../public', a.path), 'utf8')), ['id123编号', '小周姓名', 'same']);
+});
 
 test('跨表班号与年级简写归入已有作者，新作者保存标准年级', t => {
   const { inbox, content, run, snapshot } = sandbox(t);

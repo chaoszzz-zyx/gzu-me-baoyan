@@ -7,6 +7,7 @@ const text = value => value instanceof Date ? value.toISOString().slice(0, 10)
   : String(value ?? '').replace(/\r\n?/g, '\n').trim();
 export const norm = value => text(value).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 const placeholder = value => /^(?:1|同上|已填|已填写|见前|见上)$/.test(norm(value));
+export const emptyOrNone = value => /^(?:|无|暂无|没有|none|n\/a|-|—)$/.test(norm(value).replace(/[。.]+$/g, ''));
 const background = ['grade', ...backgroundFields.map(([key]) => key)];
 const optional = ['major', 'interview_level', ...tipFields.map(([key]) => key), 'college', 'note', 'cloudUrl', 'cloudName', 'cloudCode'];
 
@@ -99,6 +100,7 @@ function column(header, hasPublicName = false) {
   const label = norm(header).replace(/^[*#\d.、()题:]+/, '').replace(/\*+$/, '');
   if (/^(提交人|序号|ip|提交者|填表人|手机号|联系方式|邮箱|答题时间)/.test(label)) return;
   if (hasPublicName && label === '昵称') return;
+  if (/(?:[:：]\s*(?:文件|附件)_?\d+|上传(?:文件|附件|资料|图片)|(?:文件|附件|资料)上传|^附件(?:_?\d+)?$|^文件(?:_?\d+)?$)/.test(label)) return 'uploadFile';
   const short = label.split(/[(:]/)[0];
   const entries = Object.entries(columns);
   return entries.find(([, pattern]) => pattern.test(short))?.[0]
@@ -196,7 +198,11 @@ function convert(row, headers) {
     college: [inferredCollege, row.college].filter(Boolean).join(' · '),
     note: row.note || row.other_tip || '',
   };
-  return { author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '', entry: { major, university, batch, year, interview_level: normalizeDegreeLevel(row.interview_level), ...details } };
+  return {
+    author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '',
+    entry: { major, university, batch, year, interview_level: normalizeDegreeLevel(row.interview_level), ...details },
+    uploadFiles: isPost ? [...new Set(row.uploadFiles)] : [],
+  };
 }
 
 export function processSheet(data, accept, skip, warn = () => {}) {
@@ -213,13 +219,23 @@ export function processSheet(data, accept, skip, warn = () => {}) {
     if (!cells.some(c => c != null && c !== '')) continue;
     let parsed;
     try {
-      const row = {};
+      const row = { uploadFiles: [] };
+      let uploadUrl = '';
       headers.forEach((key, index) => {
         if (!key) return;
         const value = text(cells[index]);
+        if (key === 'uploadFile') {
+          for (const item of value.split('\n').map(text)) {
+            if (placeholder(item) || emptyOrNone(item)) continue;
+            if (/https?:\/\//i.test(item)) uploadUrl ||= item;
+            else row.uploadFiles.push(item);
+          }
+          return;
+        }
         if (key === 'status' && !/^(通过|已通过|是|1|ok|yes)$/i.test(value)) throw Error('审核未通过或状态为空');
         if (value && !row[key]) row[key] = value;
       });
+      if (placeholder(row.cloudUrl) || emptyOrNone(row.cloudUrl)) row.cloudUrl = uploadUrl;
       parsed = convert(row, headers);
     } catch (error) { skip(i + 1, error.message); continue; }
     accept(parsed, i + 1);
