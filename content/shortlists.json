@@ -8,7 +8,8 @@
     "college": "机械工程学院 · 085500机械",
     "note": "",
     "authorId": "author-da8e85eb8a0844ba02a3bbe1",
-    "sourceId": "20261213121524426875804"
+    "sourceId": "20261213121524426875804",
+    "interview_level": "专硕"
   },
   {
     "id": "shortlist-ee6aeee17d527423a13e738e",
@@ -19,6 +20,163 @@
     "year": 2026,
     "college": "机电学院 · 085501机械工程",
     "note": "",
-    "authorId": "author-b87cd8dfad75ad18c63b370d"
+    "authorId": "author-b87cd8dfad75ad18c63b370d",
+    "interview_level": "工程硕士"
+  },
+  {
+    "id": "shortlist-e21741d64ce877c8ad48b094",
+    "sourceId": "20261213173458526520088",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "夏令营",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "人工智能学院 · 140500智能科学与技术",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-e80b71d6dd340e396e32e366",
+    "sourceId": "20261213173559750253195",
+    "major": "jizi",
+    "university": "xjtu",
+    "batch": "夏令营",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "航天航空学院 · 085504航天工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-d1ae75e485892ff01cb1c22d",
+    "sourceId": "20261213173630793075543",
+    "major": "jizi",
+    "university": "sjtu",
+    "batch": "夏令营",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "机械与动力学院 · 085500机械工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-53e95fe7046fa5f0c799ff61",
+    "sourceId": "20261213174655502697496",
+    "major": "jizi",
+    "university": "bit",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "机械与车辆学院 · 085501机械工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-8cc6cbaa0be31bd02abbabe0",
+    "sourceId": "20261213174230960400020",
+    "major": "jizi",
+    "university": "seu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "仪器科学与工程学院 · 085400电子信息",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-c2d4d66c24b4578e008d4ffc",
+    "sourceId": "20261213174536424527700",
+    "major": "jizi",
+    "university": "hnu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "人工智能与机器人学院 · 081100控制科学与工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-ea52af63d875a40be66f5e27",
+    "sourceId": "20261213174746494290437",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械工程学院 · 080200机械工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-3b6f9e97f2cd577c5da5cb87",
+    "sourceId": "20261213174828910597724",
+    "major": "jizi",
+    "university": "nju",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "集成电路学院 · 085400电子信息",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-01da8c4e97726336f0134044",
+    "sourceId": "20261213175020015469958",
+    "major": "jizi",
+    "university": "scut",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "机械与汽车工程学院 · 085500机械",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-d0c676a0a56d08a36a0dc9c3",
+    "sourceId": "20261213175126156465009",
+    "major": "jizi",
+    "university": "thu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "工程硕士",
+    "college": "工业工程系 · 085500机械",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-370511f472559daf2a9a99fb",
+    "sourceId": "20261213175227305571992",
+    "major": "jizi",
+    "university": "pku",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "工程博士",
+    "college": "先进制造与机器人学院 · 085500机械",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-76e106e52592be168e80fe40",
+    "sourceId": "20261213175348014635426",
+    "major": "jizi",
+    "university": "tongji",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械工程与机器人学院 · 080200机械工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-c9e0ca4f8306d1e2b1960afb",
+    "sourceId": "20261213175630508872295",
+    "major": "jizi",
+    "university": "sysu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "电子与信息工程学院（微电子学院） · 085403集成电路工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
   }
 ]
