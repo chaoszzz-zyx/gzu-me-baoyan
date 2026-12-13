@@ -66,64 +66,113 @@ function mergeEntry(existing, incoming, type, sourceId) {
   return changed;
 }
 
-function compatible(a, b) {
-  return (!a.grade || !b.grade || grade(a.grade) === grade(b.grade))
-    && (!a.undergrad_major || !b.undergrad_major || degree(a.undergrad_major) === degree(b.undergrad_major));
+function sameMajor(a, b) {
+  return !a.undergrad_major || !b.undergrad_major || degree(a.undergrad_major) === degree(b.undergrad_major);
 }
 
-function fill(person, author, allowOverwrite = false) {
-  for (const key of fieldKeys) {
-    const incoming = author[key];
-    if (!incoming || person[key] === incoming) continue;
-    if (key === 'ranking' && norm(incoming) === '1' && norm(person[key])) continue;
-    if (!norm(person[key]) || (emptyOrNone(person[key]) && !emptyOrNone(incoming))
-      || (allowOverwrite && !emptyOrNone(incoming))) {
-      person[key] = incoming;
+function compatible(a, b) {
+  return (!a.grade || !b.grade || grade(a.grade) === grade(b.grade)) && sameMajor(a, b);
+}
+
+const shared = (a, b, key) => !emptyOrNone(a[key]) && norm(a[key]) === norm(b[key]);
+const identifiers = ['destination', 'graduate_major', 'ranking', 'research', 'competitions', 'honors'];
+
+function acrossForms(a, b, singleKnown) {
+  if (compatible(a, b)) return true;
+  const tracks = ['destination', 'ranking'];
+  if (singleKnown && (sameMajor(a, b) || tracks.some(key => shared(a, b, key)))) return true;
+  return sameMajor(a, b) && (identifiers.some(key => shared(a, b, key))
+    || tracks.every(key => emptyOrNone(a[key]) || emptyOrNone(b[key])));
+}
+
+const completeness = a => fieldKeys.filter(key => !emptyOrNone(a[key])).length;
+const hasIdentity = ({ author }) => Boolean(author.grade && author.undergrad_major);
+const byCompleteness = (a, b) => completeness(b.author) - completeness(a.author)
+  || JSON.stringify(a.author).localeCompare(JSON.stringify(b.author));
+
+function mergeFields({ original, rows }) {
+  // A continuation may spell the name differently. Keep the most complete card's spelling.
+  const person = original ? { ...original } : { name: rows.toSorted(byCompleteness)[0].author.name };
+  if (!original) for (const key of fieldKeys) person[key] = '';
+  rows.sort((a, b) => a.fileMtime - b.fileMtime || byCompleteness(a, b));
+  const fieldMtime = {};
+  for (const { author, fileMtime } of rows) {
+    for (const key of fieldKeys) {
+      const incoming = author[key];
+      if (!incoming) continue;
+      if (key === 'ranking' && norm(incoming) === '1' && norm(person[key])) continue;
+      const allowOverwrite = fieldMtime[key] === undefined || fileMtime > fieldMtime[key];
+      if (!norm(person[key]) || ((emptyOrNone(person[key]) || allowOverwrite) && !emptyOrNone(incoming))) {
+        person[key] = incoming;
+        fieldMtime[key] = fileMtime;
+      }
     }
   }
+  return person;
 }
 
-// Collect identities across both forms before resolving any channel or fingerprint.
-function mergeProfiles(existing, rows) {
+// Resolve identities before applying edits so a changed grade cannot break a source link.
+function mergeProfiles(content, rows, bySource) {
   const profiles = new Map();
-  const byName = Map.groupBy(rows.map(row => row.author), a => norm(a.name));
-  for (const [name, authors] of byName) {
-    const known = existing.filter(a => norm(a.name) === name);
-    const groups = known.map(original => ({ original, person: { ...original } }));
-    const evidence = [...known, ...authors];
-    const completeness = a => fieldKeys.filter(key => a[key]).length;
-    const singleIncoming = authors.every(a => authors.every(b => compatible(a, b)));
-    // Prefer a complete card and a deterministic tie-breaker over workbook order.
-    authors.sort((a, b) => completeness(b) - completeness(a) || JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    for (const author of authors) {
-      let matches = groups.filter(group => compatible(group.person, author));
-      if (!matches.length && known.length === 1 && singleIncoming) matches = [groups[0]];
-      // A blank continuation must never bridge two incompatible namesakes.
+  const byName = Map.groupBy(rows, row => norm(row.author.name));
+  for (const [name, incoming] of byName) {
+    const known = content.authors.filter(a => norm(a.name) === name);
+    const groups = known.map(original => ({ original, rows: [] }));
+    const byId = new Map(groups.map(group => [group.original.id, group]));
+    const byFile = Map.groupBy(incoming, row => row.sourceFile);
+    const multiple = new Set();
+    for (const [file, items] of byFile) {
+      if (items.some(a => items.some(b => !compatible(a.author, b.author)))) multiple.add(file);
+    }
+    const pending = [];
+    for (const row of incoming) {
+      const group = byId.get(bySource[row.type].get(row.sourceId)?.authorId);
+      if (group) group.rows.push(row);
+      else pending.push(row);
+    }
+
+    // Resolve complete cards before continuations, without changing entry import order.
+    pending.sort((a, b) => hasIdentity(b) - hasIdentity(a) || byCompleteness(a, b));
+    for (const row of pending) {
+      const { author, sourceFile } = row;
+      const strict = group => group.rows.length
+        ? group.rows.every(other => compatible(author, other.author))
+        : compatible(author, group.original);
+      let matches = groups.filter(strict);
+      if (!matches.length && !multiple.has(sourceFile)) {
+        matches = groups.filter(group => group.rows.length && group.rows.every(other =>
+          compatible(author, other.author) || (other.sourceFile !== sourceFile && !multiple.has(other.sourceFile)
+            && acrossForms(author, other.author, known.length === 1))));
+        if (!matches.length && known.length === 1 && !multiple.size && !groups[0].rows.length
+          && incoming.every(other => acrossForms(author, other.author, true))) matches = [groups[0]];
+      }
       if (matches.length > 1) continue;
-      if (!author.grade || !author.undergrad_major) {
-        const possible = evidence.filter(other => compatible(other, author));
+      if (!hasIdentity(row) && (multiple.size || known.length > 1)) {
+        const possible = [...known, ...incoming.map(item => item.author)].filter(other => compatible(other, author));
         if (new Set(possible.map(a => grade(a.grade)).filter(Boolean)).size > 1 ||
             new Set(possible.map(a => degree(a.undergrad_major)).filter(Boolean)).size > 1) continue;
       }
-      let group = matches[0];
-      if (!group) {
-        group = { person: { ...author } };
-        groups.push(group);
-      } else fill(group.person, author, Boolean(group.original));
-      profiles.set(author, group);
+      const group = matches[0] ?? { rows: [] };
+      if (!matches.length) groups.push(group);
+      group.rows.push(row);
+    }
+    for (const group of groups) {
+      if (!group.rows.length) continue;
+      group.person = mergeFields(group);
+      for (const row of group.rows) profiles.set(row.author, group);
     }
   }
   return profiles;
 }
 
 function importRows(content, rows) {
-  const profiles = mergeProfiles(content.authors, rows);
   const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
   const initialIds = { posts: new Set(content.posts.map(p => p.id)), shortlists: new Set(content.shortlists.map(s => s.id)) };
   const bySource = {
     posts: new Map(content.posts.filter(p => p.sourceId).map(p => [p.sourceId, p])),
     shortlists: new Map(content.shortlists.filter(s => s.sourceId).map(s => [s.sourceId, s])),
   };
+  const profiles = mergeProfiles(content, rows, bySource);
   const bySlot = {
     posts: new Map(content.posts.map(p => [slotKey(p), p])),
     shortlists: new Map(content.shortlists.map(s => [slotKey(s), s])),
@@ -238,14 +287,14 @@ function publish() {
   git(['add', '--', ...paths]);
   git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...paths]);
   try {
-    git(['pull', '--rebase', 'origin', 'main']);
+    git(['-c', 'http.version=HTTP/1.1', 'pull', '--rebase', 'origin', 'main']);
   } catch (error) {
     if (['rebase-merge', 'rebase-apply'].some(name => existsSync(resolve(root, git(['rev-parse', '--git-path', name], true))))) {
       git(['rebase', '--abort']);
     }
     throw Error('同步远端失败，已保留本地提交。请检查网络或处理冲突后再推送。' + error.message);
   }
-  try { git(['push', 'origin', 'main']); }
+  try { git(['-c', 'http.version=HTTP/1.1', 'push', 'origin', 'main']); }
   catch { throw Error('推送失败，本地提交已保留。请检查 GitHub 登录与网络后重试 git push origin main。'); }
   console.log('已推送至 GitHub，请在 Actions 查看上线进度。');
 }
@@ -260,10 +309,10 @@ function selectLatestInputs(inbox, names) {
   const selected = [];
   for (const list of groups.values()) {
     list.sort((a, b) => b.mtime - a.mtime || b.name.localeCompare(a.name));
-    selected.push(list[0].name);
+    selected.push(list[0]);
     if (list.length > 1) console.log('同一表单检测到多个导出版本，自动选取最新：' + list[0].name + '（跳过 ' + (list.length - 1) + ' 个旧版本）');
   }
-  return selected.sort();
+  return selected.sort((a, b) => a.mtime - b.mtime || a.name.localeCompare(b.name));
 }
 
 async function main() {
@@ -302,14 +351,14 @@ async function main() {
   const rows = [];
   let skipped = 0;
   console.log(values['dry-run'] ? '【只读预览】不会修改文件。' : '正在检查投稿…');
-  for (const filename of inputs) {
+  for (const { name: filename, mtime } of inputs) {
     const book = await sheets(join(inbox, filename)).catch(error => { throw Error(filename + ' 读取失败，请重新导出。' + error.message); });
     for (const { sheet, data } of book) {
       const label = filename + ' / ' + sheet;
       const skip = (line, reason) => { skipped++; console.log(label + ' 第 ' + line + ' 行：' + reason); };
       console.log('检查 ' + label);
       processSheet(data, (parsed, line) => {
-        rows.push({ ...parsed, skip: reason => skip(line, reason) });
+        rows.push({ ...parsed, sourceFile: filename, fileMtime: mtime, skip: reason => skip(line, reason) });
       }, skip, warning => console.log('注意：' + warning));
     }
   }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
@@ -109,6 +109,92 @@ const profileHeaders = ['专业通道', '目标高校', '批次', '昵称', '年
 const first = ['机自', '浙大', '夏令营', '小周', 2026, '2023级', '浙江大学机械工程学院', '机械工程',
   '机械设计制造及其自动化', '2/118', '参与课题', '竞赛一等奖', '国家奖学金'];
 const repeat = [1, '华科', '9推', '小 周', 2026, 1, '同上', '已填', '１', 1, '见前', '见上', '已填写'];
+
+function timedWorkbook(inbox, name, rows, time) {
+  const path = join(inbox, name);
+  writeFileSync(path, workbook(rows));
+  utimesSync(path, time, time);
+}
+
+const student = [...first.slice(0, 3), '施丹宸', 2026, '2023级', first[6], first[7], '新能源与智能汽车', '3/77'];
+function editedGrade(inbox) {
+  timedWorkbook(inbox, '入面信息投稿.xlsx', [
+    [...profileHeaders, '填写ID'],
+    [...student.slice(0, 5), '四年级', ...student.slice(6), ...first.slice(10), 's1'],
+  ], 1700000000);
+  timedWorkbook(inbox, '保研经验投稿(1).xlsx', [
+    [...profileHeaders, '填写ID', '考核流程', '面试真题回忆'],
+    [...student, '新课题', '', '', 'p1', '面试', '原理'],
+  ], 1700000100);
+}
+
+test('跨表年级修改按文件时间合并，较旧的完整资料只补空缺', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  editedGrade(inbox);
+  run();
+  const [authors, posts, shortlists] = snapshot().map(value => JSON.parse(value));
+  assert.equal(authors.length, 1);
+  assert.equal(authors[0].grade, '2023级');
+  assert.equal(authors[0].research, '新课题');
+  assert.equal(authors[0].honors, '国家奖学金');
+  assert.equal(posts[0].authorId, authors[0].id);
+  assert.equal(shortlists[0].authorId, authors[0].id);
+  assert.match(run(['--dry-run']), /没有需要写入/);
+});
+
+test('跨表年级修改沿用已有投稿的作者编号', t => {
+  const { inbox, content, run, snapshot } = sandbox(t);
+  editedGrade(inbox);
+  const entry = { authorId: 'existing', major: 'jizi', university: 'zju', batch: '夏令营', year: 2026 };
+  writeFileSync(join(content, 'authors.json'), JSON.stringify([{
+    id: 'existing', name: '施丹宸', grade: '四年级', undergrad_major: student[8], research: '旧课题',
+  }]));
+  writeFileSync(join(content, 'posts.json'), JSON.stringify([{
+    ...entry, id: 'post-1', sourceId: 'p1', date: '2026-01-01', process: '面试', interview: '原理', attachments: [],
+  }]));
+  writeFileSync(join(content, 'shortlists.json'), JSON.stringify([{ ...entry, id: 'shortlist-1', sourceId: 's1' }]));
+  assert.match(run(), /新增作者 0，补全作者 1/);
+  const [authors, posts, shortlists] = snapshot().map(value => JSON.parse(value));
+  assert.equal(authors.length, 1);
+  assert.equal(authors[0].id, 'existing');
+  assert.equal(authors[0].grade, '2023级');
+  assert.equal(authors[0].research, '新课题');
+  assert.deepEqual([...posts, ...shortlists].map(item => item.authorId), ['existing', 'existing']);
+});
+
+test('已有同名作者时，填写ID可定位同时修改年级和专业的投稿人', t => {
+  const { inbox, content, run } = sandbox(t);
+  writeFileSync(join(content, 'authors.json'), JSON.stringify([
+    { id: 'a', name: '小周', grade: '四年级', undergrad_major: '农机' },
+    { id: 'b', name: '小周', grade: '2022级', undergrad_major: '工业设计' },
+  ]));
+  writeFileSync(join(content, 'shortlists.json'), JSON.stringify([{
+    id: 'shortlist-1', authorId: 'a', sourceId: 's1', major: 'jizi', university: 'zju', batch: '夏令营', year: 2026,
+  }]));
+  timedWorkbook(inbox, '入面信息投稿.xlsx', [[...profileHeaders, '填写ID'], [...first, 's1']], 1700000000);
+  assert.match(run(['--dry-run']), /新增作者 0，补全作者 1，新增经验贴 0，新增入面信息 0，跳过 1/);
+});
+
+test('较新的入面表占位符不覆盖旧经验表的背景资料', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const headers = [...profileHeaders, '考核流程', '面试真题回忆'];
+  timedWorkbook(inbox, '补充投稿.xlsx', [headers, [...first, '旧流程', '旧题目']], 1699999900);
+  timedWorkbook(inbox, '保研经验投稿.xlsx', [
+    headers, [...first, '面试', '原理'],
+  ], 1700000000);
+  timedWorkbook(inbox, '入面信息投稿.xlsx', [profileHeaders, repeat], 1700000100);
+  run();
+  const [authors, posts, shortlists] = snapshot().map(value => JSON.parse(value));
+  assert.equal(authors.length, 1);
+  const { id, ...profile } = authors[0];
+  assert.deepEqual(posts.map(post => [post.process, post.interview]), [['面试', '原理']]);
+  assert.deepEqual(profile, {
+    name: '小周', grade: '2023级', destination: '浙江大学机械工程学院', graduate_major: '机械工程',
+    undergrad_major: '机械设计制造及其自动化', ranking: '2/118', research: '参与课题', competitions: '竞赛一等奖', honors: '国家奖学金',
+  });
+  assert.equal(posts[0].authorId, id);
+  assert.equal(shortlists[0].authorId, id);
+});
 
 test('倒序双表先合并背景，再回推通道、构建和去重', t => {
   const { inbox, run, snapshot } = sandbox(t);
