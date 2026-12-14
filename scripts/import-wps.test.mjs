@@ -284,7 +284,8 @@ test('附件预览、嵌套目录与批量压缩包、补全、替换和构建�
   mkdirSync(join(dir, '下载'), { recursive: true });
   put('下载/4_地图.PNG', 'png');
   put('批量.zip', zipSync({ '资料/浙大机械.pdf': strToU8('pdf'), '__MACOSX/浙大机械.pdf': strToU8('ignore') }));
-  put('原件.zip', zipSync({ '缺失.docx': strToU8('private') }));
+  const originalZip = zipSync({ '缺失.docx': strToU8('private') });
+  put('原件.zip', originalZip);
   put('超限.pdf', Buffer.alloc(20 * 1024 * 1024 + 1));
   put('空.txt', '');
   put('程序.exe', 'unsafe');
@@ -304,12 +305,13 @@ test('附件预览、嵌套目录与批量压缩包、补全、替换和构建�
   assert.deepEqual(snapshot(), before);
   assert.ok(!existsSync(published));
   assert.match(run(), /构建通过/);
+  assert.ok(!existsSync(join(dir, '原件.zip')));
   const after = snapshot();
   const [post] = JSON.parse(after[1]);
   assert.deepEqual(post.attachments, [
     { type: 'file', name: '浙大机械.pdf', path: url('pdf', '.pdf') },
     { type: 'image', name: '地图.png', path: url('png', '.png') },
-    { type: 'file', name: '原件.zip', path: url(readFileSync(join(dir, '原件.zip')), '.zip') },
+    { type: 'file', name: '原件.zip', path: url(originalZip, '.zip') },
     { type: 'cloud', name: '云盘', url: 'https://example.com/link', code: '' },
   ]);
   const saved = attachment => readFileSync(join(published, attachment.path.slice('/files/'.length)));
@@ -353,6 +355,7 @@ test('同名文件按填写ID、姓名和内容消歧，精确匹配优先于前
   }
   writeFileSync(join(dir, '其他', '1-歧义.pdf'), 'one');
   writeFileSync(join(dir, '其他', '2-歧义.pdf'), 'two');
+  for (const name of ['1-歧义.pdf', '2-歧义.pdf']) utimesSync(join(dir, '其他', name), 100, 100);
   writeFileSync(join(dir, '4_编号.pdf'), 'prefix');
   writeFileSync(join(dir, '损坏.zip'), 'bad');
   writeFileSync(join(inbox, '投稿.xlsx'), workbook([uploadHeaders, [...submission, '编号.pdf', '姓名.pdf', '相同.pdf', '歧义.pdf']]));
@@ -678,4 +681,97 @@ test('Windows 双击入口预览后取消', { skip: process.platform !== 'win32'
   assert.match(result.stdout, /已取消/);
   assert.equal(result.stderr, '');
   assert.equal(readFileSync(join(dir, 'content', 'shortlists.json'), 'utf8'), '[]');
+});
+
+test('WPS 下划线、真实数字后缀和更新的下载副本保留表格原名', t => {
+  const { inbox, run, snapshot } = sandbox(t);
+  const dir = join(inbox, 'files');
+  mkdirSync(dir);
+  const names = ['4 保研预推免面试自我介绍PPT  学术绿1.pptx', '周浪玲 (1).pptx', '简历.docx', '简历(1)(1).docx', '浙大机械.pdf'];
+  writeFileSync(join(inbox, '投稿.xlsx'), workbook([uploadHeaders, [...submission, ...names]]));
+  for (const name of names) {
+    const path = join(dir, name.replaceAll(' ', '_'));
+    writeFileSync(path, name);
+    utimesSync(path, 100, 100);
+  }
+  writeFileSync(join(dir, '浙大机械(1).pdf'), '新版');
+  utimesSync(join(dir, '浙大机械(1).pdf'), 200, 200);
+  const log = run();
+  assert.match(log, /构建通过/);
+  assert.doesNotMatch(log, /提示：/);
+  const [{ attachments }] = JSON.parse(snapshot()[1]);
+  assert.deepEqual(attachments.map(a => a.name), names);
+  assert.deepEqual(attachments.map(a => readFileSync(join(inbox, '../public', a.path), 'utf8')), [...names.slice(0, -1), '新版']);
+  assert.deepEqual(readdirSync(dir), ['浙大机械.pdf']);
+});
+
+test('重复下载、批量 ZIP 和已上线文件仅在成功后清理，纯清理跳过构建', t => {
+  const { inbox, content, run, snapshot, published } = sandbox(t);
+  const dir = join(inbox, 'files');
+  mkdirSync(join(dir, '下载', '子目录'), { recursive: true });
+  mkdirSync(published, { recursive: true });
+  const old = 'wps-' + createHash('sha256').update('old').digest('hex').slice(0, 16) + '.pdf';
+  writeFileSync(join(published, old), 'old');
+  writeFileSync(join(inbox, '投稿.xlsx'), workbook([uploadHeaders, [...submission, '浙大机械.pdf', '新资料.pdf']]));
+  const put = (name, bytes) => writeFileSync(join(dir, name), bytes);
+  put('浙大机械.pdf', 'old');
+  put('浙大机械(1).pdf', 'old');
+  put('下载/子目录/新资料.pdf', 'new');
+  put('其他资料.pdf', 'other');
+  put('附件.zip', zipSync({ '新资料.pdf': strToU8('stale') }));
+  put('附件(1).zip', zipSync({ '新资料.pdf': strToU8('new') }));
+  utimesSync(join(dir, '附件.zip'), 100, 100);
+  utimesSync(join(dir, '附件(1).zip'), 200, 200);
+  const listing = () => readdirSync(dir, { recursive: true }).sort();
+  const before = listing();
+  const preview = run(['--dry-run']);
+  assert.match(preview, /新增附件 1，待清理本地重复\/已上线附件 5/);
+  assert.match(preview, /导入成功后将自动清理/);
+  assert.deepEqual(listing(), before);
+  const broken = join(content, 'shortlists.json');
+  writeFileSync(broken, '[{"id":"broken","authorId":"missing"}]');
+  const invalid = snapshot();
+  assert.match(run([], false), /已回滚/);
+  assert.deepEqual(snapshot(), invalid);
+  assert.deepEqual(listing(), before);
+  assert.deepEqual(readdirSync(published), [old]);
+  writeFileSync(broken, '[]');
+  assert.match(run(), /构建通过[\s\S]*已清理 inbox\/files\/ 中 5 个/);
+  assert.equal(readdirSync(published).length, 2);
+  assert.deepEqual(listing(), ['其他资料.pdf']);
+
+  put('浙大机械(1).pdf', 'old');
+  writeFileSync(broken, invalid[2]);
+  const after = snapshot();
+  const previous = process.env.WPS_BATCH_PREVIEW;
+  try {
+    process.env.WPS_BATCH_PREVIEW = '1';
+    assert.match(run(['--dry-run']), /新增附件 0，待清理本地重复\/已上线附件 1/);
+  } finally {
+    if (previous === undefined) delete process.env.WPS_BATCH_PREVIEW;
+    else process.env.WPS_BATCH_PREVIEW = previous;
+  }
+  const log = run();
+  assert.match(log, /线上内容无新改动，无需推送/);
+  assert.doesNotMatch(log, /npm run build/);
+  assert.deepEqual(snapshot(), after);
+  assert.deepEqual(listing(), ['其他资料.pdf']);
+});
+
+test('保留含超限、歧义、未匹配内容的 ZIP 以及不允许的散件', t => {
+  const { inbox, run } = sandbox(t);
+  const dir = join(inbox, 'files');
+  mkdirSync(dir);
+  writeFileSync(join(inbox, '投稿.xlsx'), workbook([uploadHeaders, [...submission, '好.pdf', '大.pdf', '同名.pdf']]));
+  const good = strToU8('good');
+  writeFileSync(join(dir, '部分.zip'), zipSync({ '好.pdf': good, '大.pdf': new Uint8Array(20 * 1024 * 1024 + 1) }));
+  writeFileSync(join(dir, '歧义.zip'), zipSync({ '甲/同名.pdf': good, '乙/同名.pdf': strToU8('different') }));
+  writeFileSync(join(dir, '无关.zip'), zipSync({ '其它.pdf': good }));
+  writeFileSync(join(dir, '程序.exe'), good);
+  const before = readdirSync(dir);
+  const log = run();
+  assert.match(log, /超过 20 MB/);
+  assert.match(log, /匹配到多个同名文件/);
+  assert.match(log, /新增附件 1/);
+  assert.deepEqual(readdirSync(dir), before);
 });
