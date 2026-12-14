@@ -2,7 +2,7 @@
 
 import { ContributionLink } from './contribution-link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowUpRight, Bookmark, Bus, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CloudDownload, Copy, DoorOpen, Download, FileText, Heart, Hotel, Image, Lightbulb, MessageSquareText, Paperclip } from 'lucide-react';
+import { ArrowUpRight, Bookmark, Bus, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CloudDownload, Copy, DoorOpen, Download, FileText, GraduationCap, Heart, Hotel, Image, Lightbulb, MessageSquareText, Paperclip } from 'lucide-react';
 import { batches, tipFields, type University } from '@/lib/catalog';
 import { dateLabel, sizeLabel } from '@/lib/format';
 import type { Attachment, FeedPost, LocalAttachment, Person, Post, ShortlistEntry } from '@/lib/models';
@@ -16,7 +16,7 @@ import { ShortlistSection } from './shortlists';
 
 type PostContent = Pick<Post, 'process' | 'interview' | (typeof tipFields)[number][0]>;
 const tipIcons = { transport: Bus, hotel: Hotel, entrance: DoorOpen, other_tip: Lightbulb };
-const listMarker = /^(?:(\d+)[.、)）]|[(（](\d+)[)）]|([①-⑳])|([一二三四五六七八九十]+)[、.．]|([-*•·])\s+)\s*(.+)$/;
+const listMarker = /^(?:(\d+)[.．、)）]|[(（](\d+)[)）]|([①-⑳])|([一二三四五六七八九十]+)[、.．]|([-*•·])\s+)\s*(.+)$/;
 const headingPattern = /(?:[:：]\s*(?:[（(][^）)]+[）)])?\s*)$/;
 
 type NoteItem = { kind: 'heading' | 'text'; text: string } | { kind: 'item'; marker: string; text: string };
@@ -140,7 +140,7 @@ function AttachmentList({ files }: { files: Attachment[] }) {
   </section>;
 }
 
-type PostFrameData = PostContent & { author: Person; year: number; batch: string; interview_level?: string; date: string };
+type PostFrameData = PostContent & { author: Person; year: number; batch: string; interview_level?: string; college?: string; date: string };
 function PostFrame({ post, id, onAuthor, children, footer }: { post: PostFrameData; id?: string; onAuthor?: () => void; children?: ReactNode; footer?: ReactNode }) {
   const author = <><Avatar person={post.author} size={46} /><span><strong>{post.author.name}</strong>
     <small>{[post.author.grade, post.author.undergrad_major].filter(Boolean).join(' · ') || '贵大机械校友'}</small></span></>;
@@ -149,7 +149,15 @@ function PostFrame({ post, id, onAuthor, children, footer }: { post: PostFrameDa
       aria-label={'查看' + post.author.name + '的保研背景'}>{author}</button> : <div className="author-button">{author}</div>}
       <div className="post-meta"><span className="chip">{[post.year, post.batch, post.interview_level].filter(Boolean).join(' · ')}</span><time dateTime={post.date}>{dateLabel(post.date)}</time></div>
     </header>
-    <div className="post-body"><StructuredContent post={post} fold />{children}</div>
+    <div className="post-body">
+      {post.college && <div className="post-target" aria-label="面试学院与专业">
+        <GraduationCap size={16} aria-hidden="true" />
+        <span>面试方向</span>
+        <strong>{post.college}</strong>
+      </div>}
+      <StructuredContent post={post} fold />
+      {children}
+    </div>
     {footer}
   </article>;
 }

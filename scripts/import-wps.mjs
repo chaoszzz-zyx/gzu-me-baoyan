@@ -145,7 +145,7 @@ function contentKey(item) {
 function mergeEntry(existing, incoming, type, sourceId) {
   let changed = false;
   const fields = type === 'posts'
-    ? ['authorId', 'major', 'university', 'batch', 'year', 'interview_level', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
+    ? ['authorId', 'major', 'university', 'batch', 'year', 'interview_level', 'college', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
     : ['authorId', 'major', 'university', 'batch', 'year', 'interview_level', 'college', 'note'];
   for (const key of fields) {
     const prev = existing[key] ?? '';

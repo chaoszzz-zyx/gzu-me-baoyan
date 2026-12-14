@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { previewServer } from './serve.mjs';
 
 const pages = [
@@ -89,15 +90,23 @@ async function verify(basePath) {
       'shcmusic', 'caa', 'ccmusic', 'cafa', 'chntheatre',
     ]);
     assert.equal(html['/majors/jizi/'].includes('人入面'), shortlists.some(item => item.major === 'jizi'));
-    for (const school of ['zju', 'sjtu']) {
-      const detail = html['/majors/jizi/' + school + '/'];
-      const matches = item => item.major === 'jizi' && item.university === school;
+    const schoolPath = item => '/majors/' + item.major + '/' + item.university + '/';
+    for (const path of new Set(['/majors/jizi/zju/', '/majors/jizi/sjtu/', ...posts.map(schoolPath)])) {
+      const detail = html[path] ?? await (await get(path)).text();
+      const matches = item => schoolPath(item) === path;
       const schoolShortlists = shortlists.filter(matches);
       if (!posts.some(matches)) assert.ok(detail.includes('这个批次还没有经验分享'));
       assert.ok(detail.includes('入营门槛参考<small>' + schoolShortlists.length + '</small>'));
       for (const post of posts.filter(matches)) {
-        assert.ok(detail.includes('id="post-' + post.id + '"'));
-        assert.ok(detail.includes('考核流程'));
+        const card = detail.split('id="post-' + post.id + '"')[1]?.split('</article>')[0];
+        assert.ok(card?.includes('考核流程'), post.id);
+        if (post.college) {
+          const target = card.split('class="post-target"')[1]?.split('</div>')[0];
+          assert.ok(target?.includes(renderToStaticMarkup(post.college)), post.id);
+        }
+        for (const [, marker] of post.process.matchAll(/^\s*(\d+)．/gm)) {
+          assert.ok(card.includes('class="note-marker" aria-hidden="true">' + marker + '</span>'), post.id);
+        }
       }
     }
     const contribute = html['/contribute/'];

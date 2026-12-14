@@ -107,6 +107,44 @@ const uploadHeaders = ['填写ID', '专业通道', '目标高校', '昵称', '�
   ...Array.from({ length: 10 }, (_, i) => '可以用上的复试资料:文件_' + (i + 1))];
 const submission = ['id123', '机自', '浙大', '小周', '夏令营', 2026, '流程', '真题'];
 
+const collegeHeaders = ['填写ID', '专业通道', '入面学校和学院', '昵称', '批次', '年份', '考核流程', '面试真题回忆', '入面专业方向'];
+
+test('经验贴合并学院与专业方向，按规范化文本双向去重', () => {
+  for (const [suffix, direction, expected] of [
+    ['仪器科学与工程学院', '085400电子信息', '仪器科学与工程学院 · 085400电子信息'],
+    ['机械工程学院', '机械工程学院', '机械工程学院'],
+    ['机械工程学院', '机械 工程学院085500机械', '机械 工程学院085500机械'],
+    ['机械工程学院085500机械', '０８５５００机械', '机械工程学院085500机械'],
+    ['', '航天学院', '航天学院'],
+    ['机械工程学院', '', '机械工程学院'],
+    ['', '', ''],
+  ]) {
+    const rows = [];
+    processSheet([collegeHeaders, [...submission.with(2, '浙江大学' + suffix), direction]],
+      row => rows.push(row), (_, reason) => assert.fail(reason));
+    assert.deepEqual(rows.map(({ type, entry }) => [type, entry.university, entry.college]), [['posts', 'zju', expected]]);
+  }
+});
+
+test('按填写ID原位补全旧经验贴的面试方向，完整构建后重复导入无变化', t => {
+  const { inbox, content, run, snapshot } = sandbox(t);
+  const post = {
+    id: 'legacy', sourceId: submission[0], authorId: 'zhou', major: 'jizi', university: 'zju',
+    batch: '夏令营', year: 2026, date: '2026-06-01', process: '流程', interview: '真题',
+  };
+  writeFileSync(join(content, 'authors.json'), JSON.stringify([{ id: 'zhou', name: '小周' }]));
+  writeFileSync(join(content, 'posts.json'), JSON.stringify([post]));
+  const file = join(inbox, '保研经验投稿.xlsx');
+  writeFileSync(file, workbook([collegeHeaders, [...submission, '']]));
+  assert.doesNotMatch(run(['--dry-run']), /补全经验贴/);
+  writeFileSync(file, workbook([collegeHeaders, [...submission.with(2, '浙江大学机械工程学院'), '085500机械']]));
+  const log = run();
+  assert.match(log, /新增经验贴 0，补全经验贴 1/);
+  assert.match(log, /构建通过/);
+  assert.deepEqual(JSON.parse(snapshot()[1]), [{ ...post, college: '机械工程学院 · 085500机械' }]);
+  assert.doesNotMatch(run(['--dry-run']), /补全经验贴/);
+});
+
 test('混合表按投稿类型同步，审核拒绝优先，其他错误保护两类填写ID', () => {
   const metadata = [];
   const inspect = data => processSheet(data, () => {}, () => {}, undefined, meta => metadata.push(meta));

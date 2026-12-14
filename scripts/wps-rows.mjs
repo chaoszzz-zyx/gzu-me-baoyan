@@ -177,6 +177,14 @@ function submissionType(value) {
   return choose(value, { posts: /经验|^post$/, shortlists: /入面|未参营|^shortlist$/ }, '投稿类型');
 }
 
+function combineCollege(inferred, direction = '') {
+  const college = norm(inferred);
+  const major = norm(direction);
+  if (college.includes(major)) return inferred;
+  if (major.includes(college)) return direction;
+  return inferred + ' · ' + direction;
+}
+
 function convert(row, headers, explicit) {
   clean(row);
   const isPost = explicit ? explicit === 'posts' : Boolean(row.process || row.interview ||
@@ -184,6 +192,7 @@ function convert(row, headers, explicit) {
   if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
   const major = row.major ? majorId(row.major) : '';
   const { id: university, suffix: inferredCollege } = resolveSchool(row.university);
+  const college = combineCollege(inferredCollege, row.college);
   const batch = choose(row.batch, {
     冬令营: /冬令营/, 夏令营: /夏令营/, 预推免: /预推免/, 九推: /九推|9推/, 十推: /十推|10推/,
   }, '批次');
@@ -198,12 +207,11 @@ function convert(row, headers, explicit) {
     other_tip: row.other_tip || row.note || '',
     date: submissionDate(row.date || ''), attachments: attachments(row),
   } : {
-    college: [inferredCollege, row.college].filter(Boolean).join(' · '),
     note: row.note || row.other_tip || '',
   };
   return {
     author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '',
-    entry: { major, university, batch, year, interview_level: normalizeDegreeLevel(row.interview_level), ...details },
+    entry: { major, university, batch, year, interview_level: normalizeDegreeLevel(row.interview_level), college, ...details },
     uploadFiles: isPost ? [...new Set(row.uploadFiles)] : [],
   };
 }

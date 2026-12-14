@@ -197,6 +197,12 @@ h1, h2, h3 { line-height: 1.25; }
 .avatar-violet { background: #eee5f9; color: #663c89; }
 .post-meta { display: grid; justify-items: end; gap: 5px; flex-shrink: 0; }
 .post-body { padding: 16px 0 13px 57px; }
+.post-target {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; line-height: 1.5;
+  background: #eef5fb; border: 1px solid #d7e5f2; border-radius: 9px; padding: 8px 12px; margin-bottom: 13px;
+}
+.post-target svg, .post-target span { color: var(--primary); font-weight: 650; flex-shrink: 0; }
+.post-target strong { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 .structured { display: grid; gap: 16px; }
 .structured h3, .attachments h3 { display: flex; align-items: center; gap: 7px; font-size: 15px; color: var(--green-dark); margin-bottom: 6px; }
 .structured p, .structured dd { white-space: pre-wrap; overflow-wrap: anywhere; color: #344940; font-size: 14px; }

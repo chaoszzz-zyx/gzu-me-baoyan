@@ -96,7 +96,10 @@ function entry(row: Row, where: string, id: string) {
     typeof year !== 'number' || !Number.isInteger(year) || year < 2000 || year > 2100) {
     return invalid(where, '请核对作者 ID、专业通道、高校、批次和年份');
   }
-  return { id, authorId, author, major, university, batch, year, interview_level: field(row, 'interview_level', where, false) };
+  return {
+    id, authorId, author, major, university, batch, year,
+    interview_level: field(row, 'interview_level', where, false), college: field(row, 'college', where, false),
+  };
 }
 
 function readAttachment(value: unknown, where: string): Attachment {
@@ -125,7 +128,7 @@ export const posts = readList<FeedPost>('posts.json', rawPosts, (row, where, id)
 }).sort((a, b) => b.date.localeCompare(a.date));
 
 export const shortlists = readList<ShortlistEntry>('shortlists.json', rawShortlists, (row, where, id) => ({
-  ...entry(row, where, id), college: field(row, 'college', where, false), note: field(row, 'note', where, false),
+  ...entry(row, where, id), note: field(row, 'note', where, false),
 })).sort((a, b) => b.year - a.year);
 
 export function countPosts(major?: string) {
