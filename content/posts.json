@@ -517,7 +517,58 @@
     "entrance": "没有校门直接进",
     "other_tip": "",
     "date": "2026-12-14",
-    "attachments": [],
+    "attachments": [
+      {
+        "type": "file",
+        "name": "保研面试高频英文问题.pdf",
+        "path": "/files/wps-8ce929e23bdbf6fa.pdf"
+      },
+      {
+        "type": "file",
+        "name": "保研夏令营高频20问.pdf",
+        "path": "/files/wps-34833f3d4f67616d.pdf"
+      },
+      {
+        "type": "file",
+        "name": "保研之路：压力面试通关秘籍.pdf",
+        "path": "/files/wps-fa3e9bff1a061c48.pdf"
+      },
+      {
+        "type": "file",
+        "name": "保研高频65问.pdf",
+        "path": "/files/wps-1c911953d4d460c0.pdf"
+      },
+      {
+        "type": "file",
+        "name": "4 保研预推免面试自我介绍PPT  学术绿1.pptx",
+        "path": "/files/wps-84802ecf8cffc21b.pptx"
+      },
+      {
+        "type": "file",
+        "name": "5 保研预推免面试自我介绍PPT  学术绿2.pptx",
+        "path": "/files/wps-8f86451b003a552d.pptx"
+      },
+      {
+        "type": "file",
+        "name": "6 保研预推免面试自我介绍PPT  学术紫.pptx",
+        "path": "/files/wps-9377a8a675a5b157.pptx"
+      },
+      {
+        "type": "file",
+        "name": "1 保研预推免面试自我介绍PPT  学术蓝1.pptx",
+        "path": "/files/wps-6fb23e91a09ddef3.pptx"
+      },
+      {
+        "type": "file",
+        "name": "2 保研预推免面试自我介绍PPT  学术蓝2.pptx",
+        "path": "/files/wps-534395455a25ee8a.pptx"
+      },
+      {
+        "type": "file",
+        "name": "3 保研预推免面试自我介绍PPT  学术红.pptx",
+        "path": "/files/wps-87a5e5d7b6ce004b.pptx"
+      }
+    ],
     "authorId": "author-a6daf52a68caf25b0429e572",
     "college": "机械与运载学院 · 085500"
   },
@@ -537,7 +588,18 @@
     "entrance": "告知门卫要参加夏令营/预推免活动，验证后可直接进校，出租车也可以进",
     "other_tip": "有机会来参营面试的话，联系我请你吃饭。微信：Divinecow1314",
     "date": "2026-12-14",
-    "attachments": [],
+    "attachments": [
+      {
+        "type": "file",
+        "name": "ZJUI2025年夏令营须知.pdf",
+        "path": "/files/wps-6a4d5f84b027090b.pdf"
+      },
+      {
+        "type": "image",
+        "name": "参营流程.jpg",
+        "path": "/files/wps-58a4064af41fbe1a.jpg"
+      }
+    ],
     "authorId": "author-e2370444ef604e9f5c2477b5"
   },
   {
@@ -575,7 +637,23 @@
     "entrance": "初来大连，建议直接打车。",
     "other_tip": "我只报重庆大学，中南大学和大连理工大学大学材料学院的预推免，都入面的。\n大家可以根据自己时间安排，报名心仪高校的夏令营，预推免等。\nPS：可以大胆报，先不给自己设限。\n同时，也要根据自己实际情况，留有比较稳妥的选择。",
     "date": "2026-12-14",
-    "attachments": [],
+    "attachments": [
+      {
+        "type": "file",
+        "name": "周浪玲 (1).pptx",
+        "path": "/files/wps-eafe2192d8f6f4b3.pptx"
+      },
+      {
+        "type": "file",
+        "name": "简历(1)(1).docx",
+        "path": "/files/wps-e5ce7ab2a66b9d63.docx"
+      },
+      {
+        "type": "file",
+        "name": "个人陈述修订.docx",
+        "path": "/files/wps-a0ae949dd60fb382.docx"
+      }
+    ],
     "authorId": "author-f7b95a92f0f4e1db670591dc"
   },
   {
