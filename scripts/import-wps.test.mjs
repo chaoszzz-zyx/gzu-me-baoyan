@@ -305,7 +305,8 @@ test('附件预览、嵌套目录与批量压缩包、补全、替换和构建�
   assert.deepEqual(snapshot(), before);
   assert.ok(!existsSync(published));
   assert.match(run(), /构建通过/);
-  assert.ok(!existsSync(join(dir, '原件.zip')));
+  assert.ok(existsSync(join(dir, '原件.zip')));
+  assert.ok(existsSync(join(dir, '批量.zip')));
   const after = snapshot();
   const [post] = JSON.parse(after[1]);
   assert.deepEqual(post.attachments, [
@@ -320,6 +321,9 @@ test('附件预览、嵌套目录与批量压缩包、补全、替换和构建�
   assert.equal(readdirSync(published).length, 3);
   assert.match(run(), /没有需要写入/);
   rmSync(dir, { recursive: true });
+  const missing = run(['--dry-run']);
+  assert.match(missing, /附件「缺失.docx」尚未放入/);
+  assert.doesNotMatch(missing, /附件「(?:浙大机械.pdf|地图.png|原件.zip)」尚未放入/);
   assert.match(run(), /没有需要写入/);
   assert.deepEqual(snapshot(), after);
   mkdirSync(dir);
@@ -708,13 +712,13 @@ test('WPS 下划线、真实数字后缀和更新的下载副本保留表格原�
   const [{ attachments }] = JSON.parse(snapshot()[1]);
   assert.deepEqual(attachments.map(a => a.name), names);
   assert.deepEqual(attachments.map(a => readFileSync(join(inbox, '../public', a.path), 'utf8')), [...names.slice(0, -1), '新版']);
-  assert.deepEqual(readdirSync(dir), ['浙大机械.pdf']);
+  assert.deepEqual(readdirSync(dir).sort(), [...names.map(name => name.replaceAll(' ', '_')), '浙大机械(1).pdf'].sort());
 });
 
-test('重复下载、批量 ZIP 和已上线文件仅在成功后清理，纯清理跳过构建', t => {
+test('成功后仅清理重复下载和旧 ZIP，保留唯一正本，纯清理跳过构建', t => {
   const { inbox, content, run, snapshot, published } = sandbox(t);
   const dir = join(inbox, 'files');
-  mkdirSync(join(dir, '下载', '子目录'), { recursive: true });
+  mkdirSync(join(dir, 'sub'), { recursive: true });
   mkdirSync(published, { recursive: true });
   const old = 'wps-' + createHash('sha256').update('old').digest('hex').slice(0, 16) + '.pdf';
   writeFileSync(join(published, old), 'old');
@@ -722,17 +726,18 @@ test('重复下载、批量 ZIP 和已上线文件仅在成功后清理，纯清
   const put = (name, bytes) => writeFileSync(join(dir, name), bytes);
   put('浙大机械.pdf', 'old');
   put('浙大机械(1).pdf', 'old');
-  put('下载/子目录/新资料.pdf', 'new');
+  put('新资料.pdf', 'new');
+  put('sub/新资料.pdf', 'new');
   put('其他资料.pdf', 'other');
-  put('附件.zip', zipSync({ '新资料.pdf': strToU8('stale') }));
-  put('附件(1).zip', zipSync({ '新资料.pdf': strToU8('new') }));
-  utimesSync(join(dir, '附件.zip'), 100, 100);
-  utimesSync(join(dir, '附件(1).zip'), 200, 200);
+  put('旧包.zip', zipSync({ '新资料.pdf': strToU8('stale') }));
+  put('旧包(1).zip', zipSync({ '新资料.pdf': strToU8('new') }));
+  utimesSync(join(dir, '旧包.zip'), 100, 100);
+  utimesSync(join(dir, '旧包(1).zip'), 200, 200);
   const listing = () => readdirSync(dir, { recursive: true }).sort();
   const before = listing();
   const preview = run(['--dry-run']);
-  assert.match(preview, /新增附件 1，待清理本地重复\/已上线附件 5/);
-  assert.match(preview, /导入成功后将自动清理/);
+  assert.match(preview, /新增附件 1，待清理重复附件 3/);
+  assert.match(preview, /导入成功后将自动清理 inbox\/files\/ 中 3 个重复下载的文件（保留每份文件的唯一正本）/);
   assert.deepEqual(listing(), before);
   const broken = join(content, 'shortlists.json');
   writeFileSync(broken, '[{"id":"broken","authorId":"missing"}]');
@@ -742,17 +747,19 @@ test('重复下载、批量 ZIP 和已上线文件仅在成功后清理，纯清
   assert.deepEqual(listing(), before);
   assert.deepEqual(readdirSync(published), [old]);
   writeFileSync(broken, '[]');
-  assert.match(run(), /构建通过[\s\S]*已清理 inbox\/files\/ 中 5 个/);
+  assert.match(run(), /构建通过[\s\S]*已清理 inbox\/files\/ 中 3 个重复下载的文件（已保留唯一正本）/);
   assert.equal(readdirSync(published).length, 2);
-  assert.deepEqual(listing(), ['其他资料.pdf']);
+  const kept = ['浙大机械.pdf', '新资料.pdf', '旧包(1).zip', '其他资料.pdf'].sort();
+  assert.deepEqual(listing(), kept);
+  assert.match(run(), /没有需要写入的内容/);
 
-  put('浙大机械(1).pdf', 'old');
+  put('浙大机械(2).pdf', 'old');
   writeFileSync(broken, invalid[2]);
   const after = snapshot();
   const previous = process.env.WPS_BATCH_PREVIEW;
   try {
     process.env.WPS_BATCH_PREVIEW = '1';
-    assert.match(run(['--dry-run']), /新增附件 0，待清理本地重复\/已上线附件 1/);
+    assert.match(run(['--dry-run']), /新增附件 0，待清理重复附件 1/);
   } finally {
     if (previous === undefined) delete process.env.WPS_BATCH_PREVIEW;
     else process.env.WPS_BATCH_PREVIEW = previous;
@@ -761,7 +768,9 @@ test('重复下载、批量 ZIP 和已上线文件仅在成功后清理，纯清
   assert.match(log, /线上内容无新改动，无需推送/);
   assert.doesNotMatch(log, /npm run build/);
   assert.deepEqual(snapshot(), after);
-  assert.deepEqual(listing(), ['其他资料.pdf']);
+  assert.deepEqual(listing(), kept);
+  for (const name of kept) rmSync(join(dir, name));
+  assert.doesNotMatch(run(['--dry-run']), /尚未放入 inbox\/files\//);
 });
 
 test('保留含超限、歧义、未匹配内容的 ZIP 以及不允许的散件', t => {
@@ -780,4 +789,28 @@ test('保留含超限、歧义、未匹配内容的 ZIP 以及不允许的散件
   assert.match(log, /匹配到多个同名文件/);
   assert.match(log, /新增附件 1/);
   assert.deepEqual(readdirSync(dir), before);
+});
+
+test('按内容跨组去重 ZIP，保留表格中的真实数字后缀和不同内容的同大小文件', t => {
+  const { inbox, run } = sandbox(t);
+  const dir = join(inbox, 'files');
+  mkdirSync(dir);
+  writeFileSync(join(inbox, '投稿.xlsx'), workbook([uploadHeaders, [...submission, '周浪玲 (1).pptx']]));
+  const archive = zipSync({ '资料.pdf': strToU8('pdf') });
+  const put = (name, bytes, time) => {
+    writeFileSync(join(dir, name), bytes);
+    utimesSync(join(dir, name), time, time);
+  };
+  put('资料.zip', archive, 200);
+  put('另一组(1).zip', archive, 100);
+  put('周浪玲_(1).pptx', 'ppt', 100);
+  put('副本.pptx', 'ppt', 200);
+  put('异名.pdf', 'abc', 100);
+  put('异名(1).pdf', 'def', 200);
+  put('空.txt', '', 100);
+  put('空(1).txt', '', 200);
+  assert.match(run(), /待清理重复附件 2/);
+  assert.deepEqual(readdirSync(dir).sort(), [
+    '资料.zip', '周浪玲_(1).pptx', '异名.pdf', '异名(1).pdf', '空.txt', '空(1).txt',
+  ].sort());
 });

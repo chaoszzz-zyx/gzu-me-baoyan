@@ -66,7 +66,7 @@ function scanFiles(dir, rows) {
     .map(key => ({ key, loose: looseName(key) }));
   const literals = new Set(targets.map(target => target.loose));
   const candidates = [];
-  const archiveStats = new Map();
+  const looseFiles = [];
   const supersededArchives = new Map();
   const archives = [];
   function requested(base) {
@@ -77,9 +77,8 @@ function scanFiles(dir, rows) {
   }
 
   // Index ZIP metadata first. Only inflate a selected entry, after checking its size.
-  function archive({ diskPath, relative, mtime, ctimeMs }) {
+  function archive({ diskPath, relative, mtime }) {
     const entries = [];
-    const stats = { entries, failed: false, ctimeMs };
     try {
       const data = readFileSync(diskPath);
       let index = 0;
@@ -88,9 +87,9 @@ function scanFiles(dir, rows) {
         const base = basename(name);
         if (!base || /(^|[\\/])__MACOSX[\\/]/.test(name) || ignored(base)) return false;
         const match = requested(base);
-        if (!match) { stats.failed = true; return false; }
+        if (!match) return false;
         entries.push({
-          ...match, archivePath: diskPath, mtime, relative: relative + '/' + name, size: compression ? originalSize : size,
+          ...match, mtime, relative: relative + '/' + name, size: compression ? originalSize : size,
           read() {
             let current = 0;
             const files = unzipSync(data, { filenameDecoder, filter: () => current++ === position });
@@ -100,40 +99,41 @@ function scanFiles(dir, rows) {
         return false;
       } });
       candidates.push(...entries);
-      archiveStats.set(diskPath, stats);
     } catch {
       console.log('提示：无法读取压缩包「' + relative + '」，请解压到 inbox/files/ 后重试。');
     }
   }
 
-  if (targets.length) {
-    for (const file of inboxFiles(dir)) {
-      const match = requested(file.name);
+  for (const file of inboxFiles(dir)) {
+    const match = requested(file.name);
+    if (!match && file.relative === file.name && /\.zip$/i.test(file.name)) {
+      archives.push(file);
+    } else {
+      looseFiles.push(file);
       if (match) candidates.push({ ...file, ...match });
-      else if (file.relative === file.name && /\.zip$/i.test(file.name)) archives.push(file);
-    }
-    for (const group of Map.groupBy(archives, file => formGroup(file.name)).values()) {
-      const [latest, ...older] = group.sort(newestFirst);
-      archive(latest);
-      for (const file of older) supersededArchives.set(file.diskPath, file.ctimeMs);
     }
   }
-  return { candidates, supersededArchives, archiveStats };
+  const latestArchives = [];
+  for (const group of Map.groupBy(archives, file => formGroup(file.name)).values()) {
+    const [latest, ...older] = group.sort(newestFirst);
+    latestArchives.push(latest);
+    if (targets.length) archive(latest);
+    for (const file of older) supersededArchives.set(file.diskPath, { file, keeper: latest });
+  }
+  return { candidates, supersededArchives, latestArchives, looseFiles, literals };
 }
 
-function resolveUpload(target, row, { candidates, archiveStats }, uploads) {
+function resolveUpload(target, row, { candidates }, uploads, existing) {
   const name = basename(target);
   const names = { key: normName(name), loose: looseName(name) };
   const ext = extname(name).toLowerCase();
   let matches = candidates.filter(file => primaryMatch(file, names));
   if (!matches.length) matches = candidates.filter(file => prefixMatch(file, names));
   function warn(message) {
-    for (const file of matches) {
-      if (file.archivePath) archiveStats.get(file.archivePath).failed = true;
-    }
     console.log('提示：' + row.location + '附件「' + name + '」' + message);
   }
   if (!images.has(ext) && !documents.has(ext)) return warn('不支持的附件类型：' + ext);
+  if (!matches.length && existing?.attachments?.some(a => a.type !== 'cloud' && normName(a.name) === names.key)) return;
   if (!matches.length) return warn('尚未放入 inbox/files/，已暂跳过该附件（下载放入后重新双击即可自动补全）。');
   for (const hint of [row.sourceId, row.author.name]) {
     if (!hint || matches.length === 1) continue;
@@ -149,9 +149,9 @@ function resolveUpload(target, row, { candidates, archiveStats }, uploads) {
     try { data = file.read(); }
     catch { return warn('读取失败，请检查文件或解压到 inbox/files/ 后重试。'); }
     if (data.length !== file.size) return warn('大小不符，请检查文件后重试。');
-    file.digest = sha256(data);
-    if (file.mtime === matches[0].mtime && digest && digest !== file.digest) return warn('匹配到多个同名文件，请仅保留一份或按姓名/填写ID分文件夹存放');
-    digest ??= file.digest;
+    const fileDigest = sha256(data);
+    if (file.mtime === matches[0].mtime && digest && digest !== fileDigest) return warn('匹配到多个同名文件，请仅保留一份或按姓名/填写ID分文件夹存放');
+    digest ??= fileDigest;
     bytes ??= data;
   }
   const path = '/files/wps-' + digest.slice(0, 16) + ext;
@@ -159,30 +159,24 @@ function resolveUpload(target, row, { candidates, archiveStats }, uploads) {
   return { type: images.has(ext) ? 'image' : 'file', name, path };
 }
 
-function planInboxCleanup(filesDir, publicFilesDir, stagedFiles, { supersededArchives, archiveStats }, removedFiles) {
-  const syncedHashes = new Set();
-  if (existsSync(publicFilesDir)) {
-    for (const item of readdirSync(publicFilesDir, { withFileTypes: true })) {
-      const path = 'public/files/' + item.name;
-      if (!item.isFile() || !wpsAttachment.test('/files/' + item.name) || removedFiles.has(path) || stagedFiles.has(path)) continue;
-      syncedHashes.add(sha256(readFileSync(join(publicFilesDir, item.name))));
-    }
-  }
-  for (const bytes of stagedFiles.values()) syncedHashes.add(sha256(bytes));
+function planInboxCleanup({ supersededArchives, latestArchives, looseFiles, literals }) {
+  const cleanList = new Map(supersededArchives);
+  const duplicateSuffix = file => !literals.has(looseName(file.name)) && stripDupCopy(file.name) !== looseName(file.name);
+  const depth = file => file.relative.split(sep).length;
+  const canonicalFirst = (a, b) => duplicateSuffix(a) - duplicateSuffix(b) ||
+    depth(a) - depth(b) || a.mtime - b.mtime ||
+    a.relative.length - b.relative.length || a.relative.localeCompare(b.relative);
 
-  const cleanList = new Map();
-  for (const file of inboxFiles(filesDir)) {
-    const { diskPath, name, size, ctimeMs } = file;
-    const stats = archiveStats.get(diskPath);
-    const ext = extname(name).toLowerCase();
-    if (stats) {
-      if (stats.ctimeMs !== ctimeMs || stats.failed || !stats.entries.length ||
-          !stats.entries.every(entry => syncedHashes.has(entry.digest))) continue;
-    } else if (supersededArchives.get(diskPath) !== ctimeMs) {
-      if (!images.has(ext) && !documents.has(ext)) continue;
-      if (!size || size > maxSize || !syncedHashes.has(sha256(file.read()))) continue;
+  // Compare container ZIPs separately, after selecting the newest export per group.
+  for (const files of [looseFiles, latestArchives]) {
+    for (const [size, peers] of Map.groupBy(files, file => file.size)) {
+      if (!size || peers.length < 2) continue;
+      for (const group of Map.groupBy(peers, file => sha256(file.read())).values()) {
+        if (group.length < 2) continue;
+        const [keeper, ...duplicates] = group.sort(canonicalFirst);
+        for (const file of duplicates) cleanList.set(file.diskPath, { file, keeper });
+      }
     }
-    cleanList.set(diskPath, file);
   }
   return cleanList;
 }
@@ -190,10 +184,14 @@ function planInboxCleanup(filesDir, publicFilesDir, stagedFiles, { supersededArc
 function cleanInboxFiles(filesDir, cleanList) {
   let count = 0;
   const folders = new Set();
-  // A download may have been replaced while the build was running.
-  for (const file of inboxFiles(filesDir)) {
-    const planned = cleanList.get(file.diskPath);
-    if (!planned || planned.ctimeMs !== file.ctimeMs || planned.mtime !== file.mtime || planned.size !== file.size) continue;
+  // Skip deletion if either copy changed or disappeared during the build.
+  const current = new Map(Array.from(inboxFiles(filesDir), file => [file.diskPath, file]));
+  function unchanged(planned) {
+    const file = current.get(planned.diskPath);
+    return file && planned.ctimeMs === file.ctimeMs && planned.mtime === file.mtime && planned.size === file.size;
+  }
+  for (const { file, keeper } of cleanList.values()) {
+    if (!unchanged(file) || !unchanged(keeper)) continue;
     rmSync(file.diskPath);
     count++;
     for (let dir = dirname(file.diskPath); dir !== filesDir; dir = dirname(dir)) folders.add(dir);
@@ -432,16 +430,16 @@ function importRows(content, rows, candidates, uploads, syncScope) {
       content.authors.push(person);
     }
     entry.authorId = person.id;
-    if (row.uploadFiles.length) {
-      const local = row.uploadFiles.map(name => resolveUpload(name, row, candidates, uploads)).filter(Boolean);
-      entry.attachments = mergeAttachments([], [...local, ...entry.attachments]);
-    }
     const slot = slotKey(entry);
     const cKey = contentKey(entry);
     const matchLegacy = item => item && (!sourceId || !item.sourceId || item.sourceId === sourceId) ? item : undefined;
     const existing = (sourceId && bySource[type].get(sourceId))
       || matchLegacy(bySlot[type].get(slot))
       || (cKey && matchLegacy(byContent[type].get(cKey)));
+    if (row.uploadFiles.length) {
+      const local = row.uploadFiles.map(name => resolveUpload(name, row, candidates, uploads, existing)).filter(Boolean);
+      entry.attachments = mergeAttachments([], [...local, ...entry.attachments]);
+    }
     if (existing) {
       const oldAuthorId = existing.authorId;
       const oldSlot = slotKey(existing);
@@ -663,14 +661,14 @@ async function main() {
     }
   }
   const [authors, posts, shortlists] = files.map(key => content[key].length - counts[key] + deleted[key].size);
-  const cleanList = planInboxCleanup(filesDir, join(directory, 'public/files'), stagedFiles, candidates, removedFiles);
+  const cleanList = planInboxCleanup(candidates);
   const summary = [
     '新增作者 ' + authors, '补全作者 ' + updated.authors.size,
     '新增经验贴 ' + posts, ...(updated.posts.size ? ['补全经验贴 ' + updated.posts.size] : []),
     '新增入面信息 ' + shortlists, ...(updated.shortlists.size ? ['补全入面信息 ' + updated.shortlists.size] : []),
     '跳过 ' + skipped,
     '新增附件 ' + stagedFiles.size,
-    ...(cleanList.size ? ['待清理本地重复/已上线附件 ' + cleanList.size] : []),
+    ...(cleanList.size ? ['待清理重复附件 ' + cleanList.size] : []),
     ...(deleted.posts.size ? ['删除经验贴 ' + deleted.posts.size] : []),
     ...(deleted.shortlists.size ? ['删除入面信息 ' + deleted.shortlists.size] : []),
     ...(deleted.authors.size ? ['清理作者 ' + deleted.authors.size] : []),
@@ -684,14 +682,14 @@ async function main() {
     return noChanges();
   }
   if (values['dry-run']) {
-    if (cleanList.size) console.log('导入成功后将自动清理 inbox/files/ 中 ' + cleanList.size + ' 个已上线或重复下载的文件。');
+    if (cleanList.size) console.log('导入成功后将自动清理 inbox/files/ 中 ' + cleanList.size + ' 个重复下载的文件（保留每份文件的唯一正本）。');
     if (!repoChanged) return;
     if (process.env.WPS_BATCH_PREVIEW === '1') console.log('请核对以上结果。确认后将公开发布，请勿在预览后改动表格。如需修改，请取消并重新双击。');
     return;
   }
   if (!repoChanged) {
     const count = cleanInboxFiles(filesDir, cleanList);
-    return console.log('已清理 inbox/files/ 中 ' + count + ' 个已上线或重复下载的文件，线上内容无新改动，无需推送。');
+    return console.log('已清理 inbox/files/ 中 ' + count + ' 个重复下载的文件（已保留唯一正本），线上内容无新改动，无需推送。');
   }
   if (values.push) {
     if (git(['branch', '--show-current'], true) !== 'main' || git(['status', '--porcelain', '--untracked-files=no'], true)) {
@@ -703,7 +701,7 @@ async function main() {
   console.log('导入完成，构建通过。');
   if (cleanList.size) {
     const count = cleanInboxFiles(filesDir, cleanList);
-    console.log('已清理 inbox/files/ 中 ' + count + ' 个已上线或重复下载的文件。');
+    console.log('已清理 inbox/files/ 中 ' + count + ' 个重复下载的文件（已保留唯一正本）。');
   }
   if (values.push) publish(addedFiles, removedFiles);
 }
