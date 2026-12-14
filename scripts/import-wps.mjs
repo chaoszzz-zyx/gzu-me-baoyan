@@ -32,7 +32,7 @@ function stripDupCopy(filename) {
 const basename = s => s.split(/[\\/]/).at(-1).trim();
 const maxSize = 20 * 1024 * 1024;
 const images = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
-const documents = new Set(['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.txt', '.md', '.zip', '.rar', '.7z']);
+const documents = new Set(['.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.vsdx', '.txt', '.md', '.zip', '.rar', '.7z']);
 const ignored = name => /^(?:~\$|\.DS_Store$|Thumbs\.db$)/i.test(name);
 const prefixed = (name, target) => name.endsWith(target) && /[_· )】\-]/.test(name.at(-target.length - 1) ?? '');
 
