@@ -348,9 +348,10 @@ function importRows(content, rows, candidates, uploads, syncScope) {
     }
     const slot = slotKey(entry);
     const cKey = contentKey(entry);
+    const matchLegacy = item => item && (!sourceId || !item.sourceId || item.sourceId === sourceId) ? item : undefined;
     const existing = (sourceId && bySource[type].get(sourceId))
-      || bySlot[type].get(slot)
-      || (cKey && byContent[type].get(cKey));
+      || matchLegacy(bySlot[type].get(slot))
+      || (cKey && matchLegacy(byContent[type].get(cKey)));
     if (existing) {
       const oldSlot = slotKey(existing);
       const oldCKey = contentKey(existing);
@@ -365,8 +366,11 @@ function importRows(content, rows, candidates, uploads, syncScope) {
       }
       continue;
     }
+    const prefix = type === 'posts' ? 'post-' : 'shortlist-';
+    let id = prefix + fingerprint(entry);
+    if (sourceId && content[type].some(item => item.id === id)) id = prefix + hash([id, sourceId]);
     const created = {
-      id: (type === 'posts' ? 'post-' : 'shortlist-') + fingerprint(entry),
+      id,
       ...(sourceId ? { sourceId } : {}),
       ...entry,
     };
@@ -453,7 +457,9 @@ function publish(addedFiles, removedFiles) {
   const tracked = removedFiles.size ? git(['ls-files', '--', ...removedFiles], true).split('\n').filter(Boolean) : [];
   const publishPaths = [...new Set([...paths, ...addedFiles, ...tracked])];
   git(['add', '--', ...publishPaths]);
-  git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...publishPaths]);
+  if (git(['diff', '--cached', '--name-only', '--', ...publishPaths], true)) {
+    git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...publishPaths]);
+  }
   try {
     git(['-c', 'http.version=HTTP/1.1', 'pull', '--rebase', 'origin', 'main']);
   } catch (error) {
