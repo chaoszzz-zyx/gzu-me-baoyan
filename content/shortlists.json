@@ -334,5 +334,17 @@
     "college": "航空航天学院 · 085500 机械",
     "note": "",
     "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-4f567cb13917d32a2465f8a9",
+    "sourceId": "20261214125345383899343",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "夏令营",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "航空航天学院 · 085500机械工程",
+    "note": "",
+    "authorId": "author-d2fa90ce017471389c0fabe2"
   }
 ]

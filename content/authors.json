@@ -2,13 +2,13 @@
   {
     "name": "白熊",
     "grade": "2023级",
-    "destination": "中科大科学岛",
+    "destination": "中国科学技术大学研究生院科学岛分院",
     "graduate_major": "085500机械",
     "undergrad_major": "新能源与智能车辆",
-    "ranking": "5/78",
-    "research": "",
-    "competitions": "",
-    "honors": "",
+    "ranking": "2/78",
+    "research": "SCI二区二作under review,2项专利，3项SRT",
+    "competitions": "2国5省",
+    "honors": "国家奖学金等十余项荣誉表彰",
     "id": "author-e53896204156162785a086f6",
     "admission_level": "专硕"
   },
@@ -180,5 +180,18 @@
     "competitions": "数学竞赛省三等奖",
     "honors": "国家励志奖学金\n校级一等奖学\n校三好学生\n校优秀学生干部",
     "id": "author-aaff3bf509112eba3bc5e03c"
+  },
+  {
+    "name": "陈伟业",
+    "grade": "2023级",
+    "destination": "湖南大学机械与运载学院",
+    "graduate_major": "085500",
+    "admission_level": "专硕",
+    "undergrad_major": "新能源与智能网联汽车",
+    "ranking": "6/72，29/351",
+    "research": "无",
+    "competitions": "成图大赛省二，巴哈大赛国家三等奖",
+    "honors": "三年国家励志奖学金以及校三好和院三好",
+    "id": "author-a6daf52a68caf25b0429e572"
   }
 ]
