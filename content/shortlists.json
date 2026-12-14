@@ -310,5 +310,29 @@
     "college": "机械工程 · 085500机械工程",
     "note": "",
     "authorId": "author-435a1d4ae823dfba52746572"
+  },
+  {
+    "id": "shortlist-1ba73ca739191920cf4d3f74",
+    "sourceId": "20261213174116328134508",
+    "major": "jizi",
+    "university": "bit",
+    "batch": "夏令营",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "机械与车辆学院 · 085501机械工程",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
+  },
+  {
+    "id": "shortlist-81052fec99885875839476d5",
+    "sourceId": "20261213175541625586333",
+    "major": "jizi",
+    "university": "sysu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "航空航天学院 · 085500 机械",
+    "note": "",
+    "authorId": "author-6df8bd4a38802a1b1b653976"
   }
 ]
