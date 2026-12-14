@@ -627,17 +627,23 @@ test('倒序双表先合并背景，再回推通道、构建和去重', t => {
   assert.deepEqual(snapshot(), after);
 });
 
-test('真实第一名、续填排名与一行一所', () => {
+test('忽略占位或忘记的排名，保留规范排名与一行一所', () => {
   const accepted = [];
   const skipped = [];
-  const top = [...first];
-  top[9] = 1;
-  processSheet([profileHeaders, top, repeat, ['工设', '上交、浙大', '夏令营', '小陈', 2026]],
+  const bareOne = [...first];
+  bareOne[9] = 1;
+  const forgot = [...first];
+  forgot[9] = '忘记了';
+  const realFirst = [...first];
+  realFirst[9] = '1/155';
+  processSheet([profileHeaders, bareOne, forgot, realFirst, repeat, ['工设', '上交、浙大', '夏令营', '小陈', 2026]],
     item => accepted.push(item), line => skipped.push(line));
-  assert.equal(accepted.length, 2);
-  assert.equal(accepted[0].author.ranking, '1');
+  assert.equal(accepted.length, 4);
+  assert.equal(accepted[0].author.ranking, '');
   assert.equal(accepted[1].author.ranking, '');
-  assert.deepEqual(skipped, [4]);
+  assert.equal(accepted[2].author.ranking, '1/155');
+  assert.equal(accepted[3].author.ranking, '');
+  assert.deepEqual(skipped, [6]);
 });
 
 test('同名不同年级或本科专业不混用，资料不足时跳过歧义行', t => {

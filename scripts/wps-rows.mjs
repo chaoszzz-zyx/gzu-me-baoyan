@@ -11,12 +11,13 @@ export const emptyOrNone = value => /^(?:|无|暂无|没有|none|n\/a|-|—)$/.t
 const background = ['grade', ...backgroundFields.map(([key]) => key)];
 const optional = ['major', 'interview_level', ...tipFields.map(([key]) => key), 'college', 'note', 'cloudUrl', 'cloudName', 'cloudCode'];
 
+const unknownRanking = value => /^(?:忘了|忘记了?|不记得了?|记不清了?|记不得了?|不知道|不清楚|未填|暂无)$/.test(norm(value).replace(/[。.~～]+$/g, ''));
+
 function clean(row) {
-  const repeated = background.filter(key => placeholder(row[key])).length >= 2;
   for (const key of [...background, ...optional]) {
-    if (!placeholder(row[key])) continue;
-    row[key] = key === 'ranking' && norm(row[key]) === '1' && !repeated ? '1' : '';
+    if (placeholder(row[key])) row[key] = '';
   }
+  if (unknownRanking(row.ranking)) row.ranking = '';
 }
 
 export function normalizeDegreeLevel(value) {
