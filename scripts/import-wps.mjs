@@ -552,13 +552,22 @@ function git(args, capture = false) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: capture ? 'pipe' : 'inherit' })?.trim();
 }
 
-function publish(addedFiles, removedFiles) {
-  const tracked = removedFiles.size ? git(['ls-files', '--', ...removedFiles], true).split('\n').filter(Boolean) : [];
-  const publishPaths = [...new Set([...paths, ...addedFiles, ...tracked])];
-  git(['add', '--', ...publishPaths]);
-  if (git(['diff', '--cached', '--name-only', '--', ...publishPaths], true)) {
-    git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...publishPaths]);
+function unpushedCommits() {
+  try {
+    if (git(['branch', '--show-current'], true) !== 'main') return 0;
+    const count = Number(git(['rev-list', '--count', 'origin/main..HEAD'], true));
+    return Number.isFinite(count) ? count : 0;
+  } catch { return 0; }
+}
+
+function verifyCleanMain() {
+  if (git(['branch', '--show-current'], true) !== 'main' || git(['status', '--porcelain', '--untracked-files=no'], true)) {
+    throw Error('请先切换到 main 分支并处理已有改动，再重新导入。');
   }
+  git(['remote', 'get-url', 'origin'], true);
+}
+
+function pushRemote() {
   try {
     git(['-c', 'http.version=HTTP/1.1', 'pull', '--rebase', 'origin', 'main']);
   } catch (error) {
@@ -568,8 +577,18 @@ function publish(addedFiles, removedFiles) {
     throw Error('同步远端失败，已保留本地提交。请检查网络或处理冲突后再推送。' + error.message);
   }
   try { git(['-c', 'http.version=HTTP/1.1', '-c', 'http.postBuffer=524288000', 'push', 'origin', 'main']); }
-  catch { throw Error('推送失败，本地提交已保留。请检查 GitHub 登录与网络后重试 git push origin main。'); }
+  catch { throw Error('推送失败，本地提交已保留。请检查 GitHub 登录与网络后再次双击脚本即可自动补推。'); }
   console.log('已推送至 GitHub，请在 Actions 查看上线进度。');
+}
+
+function publish(addedFiles, removedFiles) {
+  const tracked = removedFiles.size ? git(['ls-files', '--', ...removedFiles], true).split('\n').filter(Boolean) : [];
+  const publishPaths = [...new Set([...paths, ...addedFiles, ...tracked])];
+  git(['add', '--', ...publishPaths]);
+  if (git(['diff', '--cached', '--name-only', '--', ...publishPaths], true)) {
+    git(['commit', '-m', '导入已审核的 WPS 投稿', '--', ...publishPaths]);
+  }
+  pushRemote();
 }
 
 function formGroup(filename) {
@@ -606,7 +625,19 @@ async function main() {
   const allInputs = (existsSync(inbox) ? readdirSync(inbox, { withFileTypes: true }) : [])
     .filter(item => item.isFile() && !item.name.startsWith('~$') && /\.(xlsx|csv)$/i.test(item.name))
     .map(item => item.name).sort();
+  const ahead = values.dir === undefined ? unpushedCommits() : 0;
   if (!allInputs.length) {
+    if (ahead) {
+      if (values['dry-run']) {
+        console.log('未找到新的投稿表格，但检测到本地有 ' + ahead + ' 个尚未推送到 GitHub 的提交，确认后将直接补推上线。');
+        return;
+      }
+      if (values.push) {
+        verifyCleanMain();
+        console.log('检测到本地有 ' + ahead + ' 个未推送提交，正在补推至 GitHub…');
+        return pushRemote();
+      }
+    }
     console.log('未找到投稿表格。请打开金山文档表单，在收集结果中导出 .xlsx 文件，放入以下目录后再次双击：\n' + inbox + sep + '\n也支持 CSV。旧版 .xls 请先另存为 .xlsx。');
     return noChanges();
   }
@@ -677,26 +708,32 @@ async function main() {
   console.log(summary.join('，') + '。');
   const repoChanged = stagedFiles.size || removedFiles.size || authors || posts || shortlists ||
     files.some(key => updated[key].size || deleted[key].size);
-  if (!repoChanged && !cleanList.size) {
+  if (!repoChanged && !cleanList.size && !ahead) {
     console.log('没有需要写入的内容。');
     return noChanges();
   }
   if (values['dry-run']) {
     if (cleanList.size) console.log('导入成功后将自动清理 inbox/files/ 中 ' + cleanList.size + ' 个重复下载的文件（保留每份文件的唯一正本）。');
+    if (!repoChanged && ahead) console.log('没有新的表格改动，但检测到本地有 ' + ahead + ' 个尚未推送到 GitHub 的提交，确认后将直接补推上线。');
     if (!repoChanged) return;
     if (process.env.WPS_BATCH_PREVIEW === '1') console.log('请核对以上结果。确认后将公开发布，请勿在预览后改动表格。如需修改，请取消并重新双击。');
     return;
   }
   if (!repoChanged) {
-    const count = cleanInboxFiles(filesDir, cleanList);
-    return console.log('已清理 inbox/files/ 中 ' + count + ' 个重复下载的文件（已保留唯一正本），线上内容无新改动，无需推送。');
-  }
-  if (values.push) {
-    if (git(['branch', '--show-current'], true) !== 'main' || git(['status', '--porcelain', '--untracked-files=no'], true)) {
-      throw Error('请先切换到 main 分支并处理已有改动，再重新导入。');
+    if (cleanList.size) {
+      const count = cleanInboxFiles(filesDir, cleanList);
+      console.log('已清理 inbox/files/ 中 ' + count + ' 个重复下载的文件（已保留唯一正本）。');
     }
-    git(['remote', 'get-url', 'origin'], true);
+    if (values.push && ahead) {
+      verifyCleanMain();
+      console.log('检测到本地有 ' + ahead + ' 个未推送提交，正在补推至 GitHub…');
+      return pushRemote();
+    }
+    if (ahead) console.log('本地有 ' + ahead + ' 个未推送提交，请双击脚本或运行 npm run import -- --push 补推。');
+    else console.log('线上内容无新改动，无需推送。');
+    return;
   }
+  if (values.push) verifyCleanMain();
   save(directory, originals, content, stagedFiles, removedFiles, values.dir !== undefined);
   console.log('导入完成，构建通过。');
   if (cleanList.size) {
