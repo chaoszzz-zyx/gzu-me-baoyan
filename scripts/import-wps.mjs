@@ -145,8 +145,8 @@ function contentKey(item) {
 function mergeEntry(existing, incoming, type, sourceId) {
   let changed = false;
   const fields = type === 'posts'
-    ? ['major', 'university', 'batch', 'year', 'interview_level', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
-    : ['major', 'university', 'batch', 'year', 'interview_level', 'college', 'note'];
+    ? ['authorId', 'major', 'university', 'batch', 'year', 'interview_level', 'process', 'interview', 'transport', 'hotel', 'entrance', 'other_tip']
+    : ['authorId', 'major', 'university', 'batch', 'year', 'interview_level', 'college', 'note'];
   for (const key of fields) {
     const prev = existing[key] ?? '';
     const next = incoming[key] ?? '';
@@ -307,6 +307,7 @@ function syncDeletions(content, { syncedTypes, keepSourceIds }) {
 function importRows(content, rows, candidates, uploads, syncScope) {
   const { deleted, removedFiles } = syncDeletions(content, syncScope);
   const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
+  const reassignedAuthors = new Set();
   const initialIds = { posts: new Set(content.posts.map(p => p.id)), shortlists: new Set(content.shortlists.map(s => s.id)) };
   const bySource = {
     posts: new Map(content.posts.filter(p => p.sourceId).map(p => [p.sourceId, p])),
@@ -353,9 +354,11 @@ function importRows(content, rows, candidates, uploads, syncScope) {
       || matchLegacy(bySlot[type].get(slot))
       || (cKey && matchLegacy(byContent[type].get(cKey)));
     if (existing) {
+      const oldAuthorId = existing.authorId;
       const oldSlot = slotKey(existing);
       const oldCKey = contentKey(existing);
       if (mergeEntry(existing, entry, type, sourceId)) {
+        if (oldAuthorId && oldAuthorId !== existing.authorId) reassignedAuthors.add(oldAuthorId);
         if (oldSlot !== slotKey(existing)) { bySlot[type].delete(oldSlot); bySlot[type].set(slotKey(existing), existing); }
         if (oldCKey && oldCKey !== contentKey(existing)) byContent[type].delete(oldCKey);
         if (contentKey(existing)) byContent[type].set(contentKey(existing), existing);
@@ -378,6 +381,15 @@ function importRows(content, rows, candidates, uploads, syncScope) {
     bySlot[type].set(slot, created);
     if (cKey) byContent[type].set(cKey, created);
     content[type].push(created);
+  }
+  if (reassignedAuthors.size) {
+    const referenced = new Set([...content.posts, ...content.shortlists].map(item => item.authorId));
+    content.authors = content.authors.filter(author => {
+      if (!reassignedAuthors.has(author.id) || referenced.has(author.id)) return true;
+      console.log(`清理无引用作者：${author.name}（${author.grade || '未填年级'}）`);
+      deleted.authors.add(author.id);
+      return false;
+    });
   }
   return { updated, deleted, removedFiles };
 }
