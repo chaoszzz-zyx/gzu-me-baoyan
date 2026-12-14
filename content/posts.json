@@ -768,6 +768,11 @@
         "type": "file",
         "name": "简历册.pdf",
         "path": "/files/wps-02f9de0735a599c6.pdf"
+      },
+      {
+        "type": "file",
+        "name": "简历册.vsdx",
+        "path": "/files/wps-59d465f2b06c6058.vsdx"
       }
     ],
     "authorId": "author-bca62b94c39b879867965bb7"
