@@ -693,5 +693,83 @@
     "date": "2026-12-14",
     "attachments": [],
     "authorId": "author-e2370444ef604e9f5c2477b5"
+  },
+  {
+    "id": "post-9474b0f601654be82b88a8dc",
+    "sourceId": "20261214164056126139454",
+    "major": "jizi",
+    "university": "nwpu",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "专硕",
+    "college": "机电学院 · 085503航空工程",
+    "process": "线上腾讯会议初试复试两面，英文自我介绍加ppt，总共3min 开摄像头",
+    "interview": "科研竞赛细节",
+    "transport": "",
+    "hotel": "",
+    "entrance": "",
+    "other_tip": "",
+    "date": "2026-12-14",
+    "attachments": [],
+    "authorId": "author-ff3a5a72fa13b9ff099023e0"
+  },
+  {
+    "id": "post-f31c8947b7e9c4c5e474fc7d",
+    "sourceId": "20261214174004090101782",
+    "major": "jizi",
+    "university": "hnu",
+    "batch": "预推免",
+    "year": 2027,
+    "interview_level": "专硕",
+    "college": "机械与运载工程学院 · 085500",
+    "process": "同一个教室里五个老师，分别考核英语，科研竞赛，专业课，综合素质\n专业课是抽签形式，内容包含但不限于机械设计，机械原理，智能制造，工程材料等知识点\n英语是对话形式，主要考核简历上的问题",
+    "interview": "把自己的简历弄熟，特别是竞赛和科研\n英语有自我介绍，大概两分钟左右\n建议怯场的同学多找人练习",
+    "transport": "",
+    "hotel": "",
+    "entrance": "",
+    "other_tip": "",
+    "date": "2026-12-14",
+    "attachments": [],
+    "authorId": "author-da9b64ba21e8a0b4e2ceaa16"
+  },
+  {
+    "id": "post-a07dd03f82da28af8ab0899d",
+    "sourceId": "20261214180227055360020",
+    "major": "jizi",
+    "university": "jlu",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "学硕",
+    "college": "吉林大学生物与农业工程学院：082800农业机械化工程",
+    "process": "自我介绍（中文/英文）\n专业课\n简历上科研竞赛",
+    "interview": "本科期间学过哪些课程？\n农业机械里面常用的传动方式？\n在工创赛垃圾分类比赛中，视觉识别在哪里拍的数据集？实训楼内的环境与现实中的露天环境并不相同，怎么解决光线问题？\n作为学生干部，做了工作？\n讲一讲你自己觉得，自己简历里面比较突出的地方。\n压力大的时候，怎么缓解压力？",
+    "transport": "绿皮，还无座来着/(ㄒoㄒ)/~~",
+    "hotel": "没钱，没有住到好的酒店/(ㄒoㄒ)/~~",
+    "entrance": "全在脚下/(ㄒoㄒ)/~~",
+    "other_tip": "预推免：\n山东大学机电学院：080200机械工程\n中南大学机械工程学院080200机械工程",
+    "date": "2026-12-14",
+    "attachments": [
+      {
+        "type": "file",
+        "name": "山东大学机电面试问题.pdf",
+        "path": "/files/wps-6f4b9fb6665c53e1.pdf"
+      },
+      {
+        "type": "file",
+        "name": "网上资源整合.xlsx",
+        "path": "/files/wps-0fb0b5b0e2f40a77.xlsx"
+      },
+      {
+        "type": "file",
+        "name": "计算机科学与技术简历模板-天蓝色.docx",
+        "path": "/files/wps-34b2baceead1e9f5.docx"
+      },
+      {
+        "type": "file",
+        "name": "简历册.pdf",
+        "path": "/files/wps-02f9de0735a599c6.pdf"
+      }
+    ],
+    "authorId": "author-bca62b94c39b879867965bb7"
   }
 ]
