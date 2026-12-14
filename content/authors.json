@@ -141,5 +141,57 @@
     "competitions": "一项国一\n两项省二\n一项省三",
     "honors": "2023-2024国家励志奖学金\n2024-2025国家励志奖学金\n2024-2026国家奖学金",
     "id": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "name": "江辞",
+    "grade": "2023级",
+    "destination": "中国科学院长春光机所",
+    "graduate_major": "080201机械制造及其自动化",
+    "admission_level": "学硕",
+    "undergrad_major": "智能制造",
+    "ranking": "3/155",
+    "research": "只有两段srt",
+    "competitions": "2国奖4省奖",
+    "honors": "国励",
+    "id": "author-d2fa90ce017471389c0fabe2"
+  },
+  {
+    "name": "cy",
+    "grade": "2023级",
+    "destination": "航天十院",
+    "graduate_major": "发射技术",
+    "admission_level": "学硕",
+    "undergrad_major": "机电",
+    "ranking": "10/351",
+    "research": "无",
+    "competitions": "国三，二位次",
+    "honors": "三好学生，国家励志奖学金",
+    "id": "author-13497336dc8bd2d67a1c8a96"
+  },
+  {
+    "name": "西红柿首富",
+    "grade": "2023级",
+    "destination": "重庆大学",
+    "graduate_major": "085500机械工程",
+    "admission_level": "学硕",
+    "undergrad_major": "农业机械化及其自动化",
+    "ranking": "1/38",
+    "research": "五",
+    "competitions": "数学竞赛省三等奖",
+    "honors": "国家励志奖学金\n校级一等奖学\n校三好学生\n校优秀学生干部",
+    "id": "author-aaff3bf509112eba3bc5e03c"
+  },
+  {
+    "name": "西红柿炒鸡蛋",
+    "grade": "2023级",
+    "destination": "",
+    "graduate_major": "",
+    "admission_level": "",
+    "undergrad_major": "农业机械化及其自动化",
+    "ranking": "1/38",
+    "research": "",
+    "competitions": "",
+    "honors": "",
+    "id": "author-435a1d4ae823dfba52746572"
   }
 ]

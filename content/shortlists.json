@@ -286,5 +286,29 @@
     "college": "机械与运载工程 · 能源动力",
     "note": "",
     "authorId": "author-99f0d4bc5d5a2fcf1e04946c"
+  },
+  {
+    "id": "shortlist-77a8746d762235ce4e03d0d6",
+    "sourceId": "20261213231911683904149",
+    "major": "jizi",
+    "university": "scut",
+    "batch": "预推免",
+    "year": 2026,
+    "interview_level": "学硕",
+    "college": "机械与汽车工程学院 · 080200机械工程",
+    "note": "",
+    "authorId": "author-d2fa90ce017471389c0fabe2"
+  },
+  {
+    "id": "shortlist-72aafbf749fcd7c88a5fbee3",
+    "sourceId": "20261214000616509110190",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "夏令营",
+    "year": 2023,
+    "interview_level": "学硕",
+    "college": "机械工程 · 085500机械工程",
+    "note": "",
+    "authorId": "author-435a1d4ae823dfba52746572"
   }
 ]
