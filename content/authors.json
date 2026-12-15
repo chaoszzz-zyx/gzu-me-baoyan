@@ -284,5 +284,70 @@
     "competitions": "成图国二，团体赛国三\n周培源国三，团体赛国三\n挑战杯省一\n全国大学生英语竞赛省一",
     "honors": "不记得了",
     "id": "author-0c41ea397dccfd951bc374db"
+  },
+  {
+    "name": "Aa",
+    "grade": "2023级",
+    "destination": "东北大学机械工程与自动化学院",
+    "graduate_major": "085500机械工程",
+    "admission_level": "专硕",
+    "undergrad_major": "新能源与智能网联汽车",
+    "ranking": "8/77",
+    "research": "无",
+    "competitions": "无",
+    "honors": "无",
+    "id": "author-25a0deac772cc995c5e8e7f1"
+  },
+  {
+    "name": "刘振华",
+    "grade": "2022级",
+    "destination": "北京大学地球与空间科学学院",
+    "graduate_major": "070900地质学",
+    "admission_level": "学硕",
+    "undergrad_major": "机械电子工程",
+    "ranking": "11/321",
+    "research": "JCR1区1作1篇，还有在投2篇1作，专利3项1作",
+    "competitions": "国奖3等奖1项，省奖7项，全为队长",
+    "honors": "校级奖项10余项，十佳科技进步大学生",
+    "id": "author-ce365c03505696762c9b8a7b"
+  },
+  {
+    "name": "&",
+    "grade": "2023级",
+    "destination": "贵州大学机械工程学院",
+    "graduate_major": "085500机械工程",
+    "admission_level": "专硕",
+    "undergrad_major": "工业设计",
+    "ranking": "3/39",
+    "research": "1.专利 学生二作\n2.软著 学生二作\n3.srt主持人一项已结项\n4.其余参与四项srt",
+    "competitions": "1.数学竞赛省三\n2.挑战杯校一\n3.中国好创意省二\n4.移动应用创新赛西南赛区一等奖 国三\n5.华灿奖校一\n6.工业设计大赛省三",
+    "honors": "1.国家奖学金\n2.国家励志奖学金\n3.校十佳乡村振兴小能手\n4.校三好\n5.二等奖学金\n6.···",
+    "id": "author-44206eefe1b61dfe591670a3"
+  },
+  {
+    "name": "黄锦辉",
+    "grade": "2022级",
+    "destination": "西安交通大学航天航空学院",
+    "graduate_major": "082500航空宇航科学与技术",
+    "admission_level": "学硕",
+    "undergrad_major": "车辆工程",
+    "ranking": "1/43",
+    "research": "sci论文一作，srt主持，专利二作",
+    "competitions": "国家级竞赛二等奖两项，三等奖一项",
+    "honors": "国家奖学金 校一等奖学金",
+    "id": "author-df78b5453b0acaa86bdc3c91"
+  },
+  {
+    "name": "赵立业",
+    "grade": "2022级",
+    "destination": "",
+    "graduate_major": "",
+    "admission_level": "",
+    "undergrad_major": "智能制造工程",
+    "ranking": "1/77",
+    "research": "",
+    "competitions": "",
+    "honors": "",
+    "id": "author-8b37229fc4e40c9c136a301c"
   }
 ]

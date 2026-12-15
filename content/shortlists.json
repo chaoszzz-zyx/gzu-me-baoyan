@@ -538,5 +538,65 @@
     "college": "机电工程学院 · 085500机械",
     "note": "",
     "authorId": "author-da8e85eb8a0844ba02a3bbe1"
+  },
+  {
+    "id": "shortlist-8aef374ffe7566bf9910afef",
+    "sourceId": "20261215110354959349556",
+    "major": "jizi",
+    "university": "sjtu",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "学硕",
+    "college": "机械与动力工程学院 · 080200",
+    "note": "",
+    "authorId": "author-8b37229fc4e40c9c136a301c"
+  },
+  {
+    "id": "shortlist-386e136ad5595159fa639d9a",
+    "sourceId": "20261215110535489137062",
+    "major": "jizi",
+    "university": "cas-sia",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "专硕",
+    "college": "080500",
+    "note": "",
+    "authorId": "author-8b37229fc4e40c9c136a301c"
+  },
+  {
+    "id": "shortlist-6aa4de92168b8b57a4c9757d",
+    "sourceId": "20261215110658541656901",
+    "major": "jizi",
+    "university": "bit",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "专硕",
+    "college": "先进结构技术研究院 · 085502车辆工程",
+    "note": "",
+    "authorId": "author-8b37229fc4e40c9c136a301c"
+  },
+  {
+    "id": "shortlist-cac0354c6d0f72b4a9b127e0",
+    "sourceId": "20261215110817267678890",
+    "major": "jizi",
+    "university": "dlut",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "专硕",
+    "college": "机械工程学院 · 085500机械工程",
+    "note": "",
+    "authorId": "author-8b37229fc4e40c9c136a301c"
+  },
+  {
+    "id": "shortlist-80267389370b69478887a94f",
+    "sourceId": "20261215110918738490612",
+    "major": "jizi",
+    "university": "scut",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "专硕",
+    "college": "机械与汽车工程学院 · 085500机械工程",
+    "note": "",
+    "authorId": "author-8b37229fc4e40c9c136a301c"
   }
 ]
