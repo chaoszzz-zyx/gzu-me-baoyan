@@ -890,5 +890,43 @@
     "date": "2026-12-15",
     "attachments": [],
     "authorId": "author-df78b5453b0acaa86bdc3c91"
+  },
+  {
+    "id": "post-b8ebee448f82d07d5bc3a1d6",
+    "sourceId": "20261215161250583563378",
+    "major": "gongshe",
+    "university": "uestc",
+    "batch": "预推免",
+    "year": 2023,
+    "interview_level": "专硕",
+    "college": "机械与电气工程学院 · 085500机械工程",
+    "process": "抽英文听力\n英文问答（这两个和六级差不多 已崩溃）\n抽专业知识（入面机器人方向 依旧不会）\n自我介绍\n简历问答",
+    "interview": "英文特别像六级听听力然后回答问题\n专业课好像是什么蜗轮蜗杆散热啥的\n拷打简历",
+    "transport": "",
+    "hotel": "",
+    "entrance": "",
+    "other_tip": "",
+    "date": "2026-12-15",
+    "attachments": [],
+    "authorId": "author-44206eefe1b61dfe591670a3"
+  },
+  {
+    "id": "post-ef4772d36d84b0ae85db189f",
+    "sourceId": "20261215161537596826392",
+    "major": "gongshe",
+    "university": "nuaa",
+    "batch": "预推免",
+    "year": 2023,
+    "interview_level": "专硕",
+    "college": "机电学院 · 085500机械",
+    "process": "群面 自我介绍 问答",
+    "interview": "工业设计工程 AI的影响",
+    "transport": "",
+    "hotel": "",
+    "entrance": "",
+    "other_tip": "",
+    "date": "2026-12-15",
+    "attachments": [],
+    "authorId": "author-44206eefe1b61dfe591670a3"
   }
 ]
