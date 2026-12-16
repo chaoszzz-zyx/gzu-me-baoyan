@@ -42,6 +42,8 @@ async function build(basePath) {
 
 async function verify(basePath) {
   await access('out/.nojekyll');
+  const routes = (await readdir('out', { recursive: true })).filter(path => /(^|[\\/])index\.html$/.test(path));
+  assert.equal(routes.length, 627, 'exported routes');
   const majors = ['jizi', 'chengxing', 'gongshe'];
   await Promise.all(majors.map(async (major) => {
     const folder = join('out', 'majors', major);
@@ -75,6 +77,8 @@ async function verify(basePath) {
     assert.doesNotMatch(html['/'], /<input\b|name="passphrase"|\/api\/gate/);
     assert.doesNotMatch(html['/home/'], /type="search"|审核后台|登录\s*\/\s*注册/);
     assert.ok(html['/home/'].includes('src="' + basePath + '/images/gzu-me-bg.jpg"'));
+    const stats = html['/home/'].match(/<div class="visit-stats"[^>]*>(.*?)<\/div>/s);
+    assert.match(stats?.[1] ?? '', /今日访问.*总访问/s);
     const posts = JSON.parse(await readFile('content/posts.json', 'utf8'));
     const shortlists = JSON.parse(await readFile('content/shortlists.json', 'utf8'));
     assert.ok(!html['/home/'].includes('class="recent-experience"'));

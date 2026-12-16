@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowUpRight, BookOpen, MapPin, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { feedPath, majors, matchesUniversity, universityTierLabels, type University } from '@/lib/catalog';
 import { withBasePath } from '@/lib/paths';
 import { Crest, UniversityTierBadge } from './visuals';
@@ -10,6 +10,9 @@ import { reducedMotion, SlidingTabs, useReducedMotion } from './motion';
 
 const filters = ['all', '985', '211', 'double-first-class', 'ucas', 'institute', 'posted'] as const;
 const filterLabels = { all: '全部', ...universityTierLabels, posted: '仅看有内容' };
+type Filter = (typeof filters)[number];
+const isFilter = (value: string | null): value is Filter => Boolean(value && (filters as readonly string[]).includes(value));
+const storageKey = (major: string) => 'gzu-me-baoyan:major-filter:' + major;
 
 function Highlight({ text, query }: { text: string; query: string }) {
   const words = query.normalize('NFKC').trim().split(/\s+/).filter(Boolean)
@@ -25,13 +28,47 @@ export function UniversityGrid({ major, schools, counts, shortlistCounts }: {
   shortlistCounts: Record<string, number>;
 }) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<(typeof filters)[number]>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const search = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const rememberFilter = useCallback((next: Filter) => {
+    setFilter(next);
+    try {
+      sessionStorage.setItem(storageKey(major), next);
+    } catch { /* The URL still works when storage is blocked. */ }
+  }, [major]);
+  const selectFilter = useCallback((next: Filter) => {
+    rememberFilter(next);
+    const url = new URL(window.location.href);
+    if (next === 'all') url.searchParams.delete('filter');
+    else url.searchParams.set('filter', next);
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [rememberFilter]);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('filter') === 'posted') setFilter('posted');
-  }, []);
+    const readParam = () => new URLSearchParams(window.location.search).get('filter');
+    const restore = () => {
+      const param = readParam();
+      if (isFilter(param)) return rememberFilter(param);
+      let saved = null;
+      try {
+        saved = sessionStorage.getItem(storageKey(major));
+      } catch { /* Fall back to the default tab. */ }
+      if (isFilter(saved) && saved !== 'all') selectFilter(saved);
+      else setFilter('all');
+    };
+    const onPopState = () => {
+      const param = readParam();
+      rememberFilter(isFilter(param) ? param : 'all');
+    };
+    restore();
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('pageshow', restore);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [major, rememberFilter, selectFilter]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
@@ -70,7 +107,7 @@ export function UniversityGrid({ major, schools, counts, shortlistCounts }: {
       </div>
       <div className="selector-options">
         <SlidingTabs className="pills" label="筛选高校" active={filter}>{filters.map((item) => <button key={item} type="button" className={'pill' + (filter === item ? ' active' : '')}
-          aria-pressed={filter === item} onClick={() => setFilter(item)}>{filterLabels[item]}</button>)}</SlidingTabs>
+          aria-pressed={filter === item} onClick={() => selectFilter(item)}>{filterLabels[item]}</button>)}</SlidingTabs>
         <p className="result-count" aria-live="polite">
           {filter === 'ucas' || filter === 'institute' ? filterLabels[filter] + ' · ' : filter === 'posted' ? '' : '985 / 211 / 双一流按 2026 软科排名 · '}共 <strong>{results.length}</strong> 个条目
         </p>

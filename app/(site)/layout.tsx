@@ -2,6 +2,7 @@ import { Bookmark, Plus } from 'lucide-react';
 import { imageSource } from '@/lib/assets';
 import { withBasePath } from '@/lib/paths';
 import { NavLink, Topbar } from '@/components/motion';
+import { SiteVisitStats } from '@/components/visit-stats';
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   const logo = imageSource('universities/logos/gzu') ?? '/images/site-mark.svg';
@@ -14,7 +15,10 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
     <main className="main-content">{children}</main>
     <footer className="footer"><div className="wrap footer-inner">
       <span>贵大机械学子自发维护 · 民间保研经验共享站（非官方）</span>
-      <NavLink href="/">返回欢迎页</NavLink>
+      <div className="footer-right">
+        <SiteVisitStats />
+        <NavLink href="/">返回欢迎页</NavLink>
+      </div>
     </div></footer>
   </div>;
 }

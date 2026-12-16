@@ -84,9 +84,12 @@ h1, h2, h3 { line-height: 1.25; }
 .nav-submit { border-radius: 999px; min-height: 40px; }
 .nav-right .text-button, .footer .text-button { font-size: 13px; color: var(--quiet); }
 .footer { margin-top: 22px; border-top: 1px solid var(--line); color: var(--quiet); }
-.footer-inner { min-height: 73px; display: flex; align-items: center; justify-content: space-between; gap: 15px; font-size: 13px; }
-.footer-inner b { margin: 0 4px; }
-.footer-inner > div { display: flex; align-items: center; gap: 21px; }
+.footer-inner { min-height: 73px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 15px; font-size: 13px; padding: 14px 40px 14px 0; }
+.footer-right, .visit-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 21px; }
+.visit-stats { gap: 6px; font-variant-numeric: tabular-nums; }
+.visit-stats svg { color: var(--muted); }
+.visit-stats b { color: var(--primary); font-weight: 600; }
 
 .home { padding: 28px 0 28px; }
 .home-hero, .university-hero { position: relative; isolation: isolate; display: flex; overflow: hidden; color: #fff; background: #234b41; border-radius: 21px; box-shadow: var(--shadow); }
@@ -291,7 +294,7 @@ h1, h2, h3 { line-height: 1.25; }
   .university-hero-body .button { margin-left: auto; }
   .post { padding-inline: 15px; }
   .post-body { padding-left: 0; }
-  .footer-inner { padding: 12px 0; min-height: 60px; flex-wrap: wrap; gap: 5px; }
+  .footer-inner { padding: 12px 48px 12px 0; min-height: 60px; gap: 7px; }
 }
 @media (max-width: 500px) {
   .site-brand span { letter-spacing: 0; }
@@ -701,7 +704,9 @@ a.contribute-card:is(:hover,:focus-visible) { box-shadow: var(--shadow-raised); 
 @media (max-width: 420px) {
   .site-brand { font-size: 12px; }
   .nav-submit { gap: 3px; padding-inline: 7px; }
-  .footer-inner { align-items: flex-start; flex-direction: column; justify-content: center; gap: 5px; padding: 12px 48px 12px 0; }
+  .footer-inner { align-items: flex-start; flex-direction: column; justify-content: center; font-size: 12px; padding-right: 0; }
+  .footer-inner > span { text-wrap: balance; }
+  .footer-right { flex-direction: column; align-items: flex-start; max-width: 100%; padding-right: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cover-entry:active { transform: none; }
