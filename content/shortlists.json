@@ -598,5 +598,53 @@
     "college": "机械与汽车工程学院 · 085500机械工程",
     "note": "",
     "authorId": "author-8b37229fc4e40c9c136a301c"
+  },
+  {
+    "id": "shortlist-bbe5d81bb03bbc1fa23af8e6",
+    "sourceId": "20261216181945230956064",
+    "major": "jizi",
+    "university": "hit",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "学硕",
+    "college": "仪器科学与工程学院 · 似乎不分方向",
+    "note": "",
+    "authorId": "author-88ee9f0ba77ce6fd9a9c112f"
+  },
+  {
+    "id": "shortlist-e367968e4ff300519c9f7619",
+    "sourceId": "20261216182020365608482",
+    "major": "jizi",
+    "university": "hit",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "学硕",
+    "college": "郑州研究院 · 085500机械工程",
+    "note": "",
+    "authorId": "author-88ee9f0ba77ce6fd9a9c112f"
+  },
+  {
+    "id": "shortlist-8854b9240fdcbbadb9f54b71",
+    "sourceId": "20261216182203469395139",
+    "major": "jizi",
+    "university": "bit",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "学硕",
+    "college": "珠海校区 · 085500机械工程",
+    "note": "",
+    "authorId": "author-88ee9f0ba77ce6fd9a9c112f"
+  },
+  {
+    "id": "shortlist-dad2cb4f25fb2dcd5f92dce2",
+    "sourceId": "20261216182513029749471",
+    "major": "jizi",
+    "university": "ustc",
+    "batch": "夏令营",
+    "year": 2025,
+    "interview_level": "学硕",
+    "college": "自动化系 · 记不清了",
+    "note": "",
+    "authorId": "author-88ee9f0ba77ce6fd9a9c112f"
   }
 ]
