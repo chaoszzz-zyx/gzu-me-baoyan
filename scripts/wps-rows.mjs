@@ -20,6 +20,22 @@ function clean(row) {
   if (unknownRanking(row.ranking)) row.ranking = '';
 }
 
+export function normalizeYear(value) {
+  const input = norm(value);
+  if (!input) return NaN;
+
+  const compact = input.match(/^(\d{4})(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])?$/);
+  const years = new Set(compact ? [compact[1]] : input.match(/(?<!\d)\d{4}(?!\d)/g));
+  if (years.size) {
+    const [year] = years;
+    return years.size === 1 && year >= 2000 && year <= 2100 ? Number(year) : NaN;
+  }
+
+  const shortYears = new Set(input.match(/(?<!\d)[0-4]\d(?=年|届|级)/g));
+  const [shortYear] = shortYears;
+  return shortYears.size === 1 ? 2000 + Number(shortYear) : NaN;
+}
+
 export function normalizeDegreeLevel(value) {
   const input = norm(value);
   if (!input || placeholder(input)) return '';
@@ -204,7 +220,7 @@ function convert(row, headers, explicit) {
   const batch = choose(row.batch, {
     冬令营: /冬令营/, 夏令营: /夏令营/, 预推免: /预推免/, 九推: /九推|9推/, 十推: /十推|10推/,
   }, '批次');
-  const year = Number(norm(row.year).match(/^(\d{4})(?:年|届|-\d\d-\d\d)?$/)?.[1]);
+  const year = normalizeYear(row.year);
   if (!batches.includes(batch) || !(year >= 2000 && year <= 2100)) throw Error('请填写 2000 至 2100 之间的四位年份');
   if (isPost && (!row.process || !row.interview)) throw Error('经验投稿缺少考核流程或面试真题回忆');
   const pick = fields => Object.fromEntries(fields.map(([key]) => [key, row[key] || '']));

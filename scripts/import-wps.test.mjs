@@ -6,7 +6,32 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
-import { normalizeDegreeLevel, normalizeGrade, processSheet } from './wps-rows.mjs';
+import { normalizeDegreeLevel, normalizeGrade, normalizeYear, processSheet } from './wps-rows.mjs';
+
+const validYears = [
+  ...[2025, '2025年推免', '2025.9', '2025.09', '2025/09/15', '2025-09-15', '2025年9月',
+    '2025保研', '202509', '20250915', '2025.9-2025.10', '25年', '25年推免', '25年-25届',
+    '推免２０２５', '2025级', '2025年（26届）'].map(input => [input, 2025]),
+  ['26届', 2026], ['00级', 2000], ['49年', 2049], ['20000101', 2000], ['21001231', 2100],
+];
+const invalidYears = ['', '暂无', '1999', '2101', '2024-2025', '2025/2026年', '25', '25年-26年',
+  '2025123456', '202500', '202513', '20250900', '20250932', '19991231', '50届', '1999年（25届）'];
+
+test('年份识别自然写法、紧凑日期和带标记的两位年份，拒绝越界或歧义输入', () => {
+  for (const [input, year] of validYears) assert.equal(normalizeYear(input), year, String(input));
+  for (const input of invalidYears) assert.equal(normalizeYear(input), NaN, input);
+});
+
+test('导入时写入数字年份并逐行报告无效年份', () => {
+  const inputs = [...validYears.map(([input]) => input), ...invalidYears];
+  const rows = inputs.map(input => ['小林', '浙大', '夏令营', input]);
+  const accepted = [];
+  const skipped = [];
+  processSheet([['昵称', '目标高校', '批次', '年份'], ...rows],
+    row => accepted.push(row.entry.year), (line, reason) => skipped.push([line, reason]));
+  assert.deepEqual(accepted, validYears.map(([, year]) => year));
+  assert.deepEqual(skipped, invalidYears.map((_, i) => [validYears.length + i + 2, '请填写 2000 至 2100 之间的四位年份']));
+});
 
 test('年级识别入学年份、专业班号和简写，明确年级优先于毕业届别', () => {
   const cases = {
