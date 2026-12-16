@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Cog, Layers3, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Cog, Layers3, Tractor, Zap } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { majors } from '@/lib/catalog';
 import { withBasePath } from '@/lib/paths';
@@ -50,7 +50,9 @@ export function TrackCard({ major, count }: { major: (typeof majors)[number]; co
   }} onPointerLeave={(event) => (event.currentTarget.firstElementChild as HTMLElement).removeAttribute('style')}>
     <div className="track-surface">
       <div className="track-card-top"><span className="track-icon" aria-hidden="true">
-        {major.id === 'jizi' ? <Cog size={25} strokeWidth={1.6} /> : major.id === 'chengxing' ? <><Layers3 size={23} strokeWidth={1.55} />
+        {major.id === 'jizi' ? <Cog size={25} strokeWidth={1.6} /> :
+          major.id === 'nongji' ? <Tractor size={25} strokeWidth={1.6} /> :
+          major.id === 'chengxing' ? <><Layers3 size={23} strokeWidth={1.55} />
           {Array.from({ length: 5 }, (_, index) => <i key={index} style={{ '--spark-angle': (195 + index * 32) + 'deg', '--i': index } as CSSProperties} />)}
         </> : <svg className="sketch-pencil" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
           <path pathLength="100" d="M3 20.5l4.7-1.2L20 7a2 2 0 0 0-3-3L4.6 16.4 3 20.5zM14.7 6.2l3.2 3.2M4.8 16.4l3 3M11 20.5h10" />

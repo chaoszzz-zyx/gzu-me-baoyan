@@ -391,6 +391,17 @@ function syncDeletions(content, { syncedTypes, keepSourceIds }) {
   return { deleted, removedFiles };
 }
 
+function inferMajor(row, { person, rows }) {
+  const legacyTrack = /农机|农业机械/.test(norm(person.undergrad_major)) ? 'nongji' : 'jizi';
+  const declaredTrack = item => item.legacyMajor === 'jizi-nongji' ? legacyTrack : item.entry.major;
+  if (row.legacyMajor === 'jizi-nongji') return legacyTrack;
+  try { return majorId(person.undergrad_major); }
+  catch {
+    const tracks = new Set(rows.map(declaredTrack).filter(Boolean));
+    return tracks.size === 1 ? [...tracks][0] : '';
+  }
+}
+
 function importRows(content, rows, candidates, uploads, syncScope) {
   const { deleted, removedFiles } = syncDeletions(content, syncScope);
   const updated = { authors: new Set(), posts: new Set(), shortlists: new Set() };
@@ -415,8 +426,8 @@ function importRows(content, rows, candidates, uploads, syncScope) {
     if (!group) { skip('存在多位同名作者，请补充年级和本科专业'); continue; }
     const { person, original } = group;
     if (!entry.major) {
-      try { entry.major = majorId(person.undergrad_major); }
-      catch { skip('无法从本科专业推断专业通道，请填写专业通道或补全本科专业'); continue; }
+      entry.major = inferMajor(row, group);
+      if (!entry.major) { skip('无法从本科专业推断专业通道，请填写专业通道或补全本科专业'); continue; }
     }
     if (original) {
       if (!updated.authors.has(original.id) && fieldKeys.some(key => original[key] !== person[key])) {

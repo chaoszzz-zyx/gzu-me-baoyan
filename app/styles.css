@@ -111,10 +111,11 @@ h1, h2, h3 { line-height: 1.25; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
 .section-heading h2 { font-size: clamp(23px, 2.55vw, 32px); letter-spacing: -.025em; }
 .section-heading p { margin-top: 5px; color: var(--quiet); font-size: 14px; }
-.track-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+.track-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 17px; }
 .track-card { --track: #1d5d49; --track-fill: #e8f3eb; position: relative; min-height: 193px; display: flex; flex-direction: column; padding: 17px 21px 16px; background: linear-gradient(135deg, #ffffffeb, #f9fbf9ad); border: 1px solid #d9e4dc; border-radius: 16px; backdrop-filter: blur(10px); transition: transform .2s, border-color .2s, box-shadow .2s; }
 .track-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(ellipse at top right, var(--track-fill), transparent 64%); z-index: -1; }
 .track-card:hover { transform: translateY(-5px); border-color: #9ab4a6; box-shadow: 0 17px 34px #214d3020; }
+.track-nongji { --track: #2b6a4f; --track-fill: #e7f4ed; }
 .track-chengxing { --track: #70502e; --track-fill: #f4ebe0; }
 .track-gongshe { --track: #3c5573; --track-fill: #e8eff7; }
 .track-card-top { display: flex; align-items: center; justify-content: space-between; }
@@ -265,6 +266,7 @@ h1, h2, h3 { line-height: 1.25; }
 /* The original portrait has generous white margins above and below the calligraphy. */
 
 @media (max-width: 1000px) {
+  .track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap { width: calc(100% - 52px); }
   .narrow-page { width: min(820px, calc(100% - 52px)); }
   .university-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -394,6 +396,7 @@ mark { color: var(--ink); border-radius: 3px; background: #d9e7f5; padding-inlin
 .track-card { --track: #315675; --track-fill: #e9f1fa; padding: 0; border: 0; perspective: 850px; background: none; box-shadow: none; backdrop-filter: none; }
 .track-card::after { content: none; }
 .track-card:hover { transform: none; box-shadow: none; }
+.track-nongji { --track: #2b6a4f; --track-fill: #e7f4ed; }
 .track-chengxing { --track: #765433; --track-fill: #f5ede3; }
 .track-gongshe { --track: #4c5782; --track-fill: #ebedf8; }
 .track-surface { position: relative; isolation: isolate; min-height: inherit; height: 100%; display: flex; flex-direction: column; overflow: hidden;
@@ -404,6 +407,13 @@ mark { color: var(--ink); border-radius: 3px; background: #d9e7f5; padding-inlin
 .track-card:is(:hover,:focus-visible) .track-surface::after { opacity: 1; }
 .track-arrow { border-color: var(--line); }
 .track-icon { position: relative; }
+@keyframes tractor-drive {
+  35% { transform: translate(2px, -1px) rotate(-4deg); }
+  70% { transform: translateX(3px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track-nongji:is(:hover,:focus-visible) .track-icon svg { animation: tractor-drive .85s ease-in-out; }
+}
 .track-jizi:is(:hover,:focus-visible) .track-icon svg { animation: gear-turn 3.7s linear infinite; }
 .track-gongshe:is(:hover,:focus-visible) .sketch-pencil path { stroke-dasharray: 100; animation: pencil-line 1s var(--ease) both; }
 .track-icon i, .heart-burst i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; opacity: 0;

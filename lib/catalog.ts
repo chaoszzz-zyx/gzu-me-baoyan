@@ -1,5 +1,6 @@
 export const majors = [
-  { id: 'jizi', name: '机自（含农机）', description: '机械设计制造及其自动化 · 农业机械化及其自动化' },
+  { id: 'jizi', name: '机自', description: '机械设计制造及其自动化' },
+  { id: 'nongji', name: '农机', description: '农业机械化及其自动化' },
   { id: 'chengxing', name: '成型', description: '材料成型及控制工程' },
   { id: 'gongshe', name: '工设', description: '工业设计' },
 ] as const;

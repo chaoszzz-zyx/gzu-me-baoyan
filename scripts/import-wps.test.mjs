@@ -103,6 +103,50 @@ function sandbox(t) {
   return { inbox, content, run, snapshot, published: join(root, 'public/files') };
 }
 
+test('专业通道区分机自和农机，旧通道留待合并作者资料后处理', () => {
+  const inputs = ['农机', '农业机械化及其自动化', 'nongji', '机自', '机械设计', 'jizi', '机自含农机', '机自（含农机）'];
+  const parsed = [];
+  processSheet([['昵称', '本科专业通道', '目标高校', '批次', '年份'],
+    ...inputs.map(value => ['小林', value, '浙大', '夏令营', 2026])],
+    row => parsed.push(row), (_, reason) => assert.fail(reason));
+  assert.deepEqual(parsed.map(row => row.entry.major), ['nongji', 'nongji', 'nongji', 'jizi', 'jizi', 'jizi', '', '']);
+  assert.deepEqual(parsed.filter(row => row.legacyMajor).map(row => row.legacyMajor), ['jizi-nongji', 'jizi-nongji']);
+});
+
+test('旧通道按合并后的本科专业分流，按填写ID原地更新两类投稿', t => {
+  const { inbox, content, run, snapshot } = sandbox(t);
+  const degree = '农业机械化及其自动化';
+  writeFileSync(join(content, 'authors.json'), JSON.stringify([
+    { id: 'lin', name: '小林', grade: '2022级', undergrad_major: degree },
+  ]));
+  const entry = { authorId: 'lin', major: 'jizi', batch: '夏令营', year: 2026 };
+  writeFileSync(join(content, 'posts.json'), JSON.stringify([{
+    ...entry, id: 'old-p', sourceId: 'p1', university: 'zju', process: '面试', interview: '原理', date: '2026-01-01', attachments: [],
+  }]));
+  writeFileSync(join(content, 'shortlists.json'), JSON.stringify([
+    { ...entry, id: 'old-s', sourceId: 's1', university: 'hust' },
+  ]));
+  writeFileSync(join(inbox, 'tracks.xlsx'), workbook([
+    ['填写ID', '投稿类型', '昵称', '年级', '本科专业', '本科专业通道', '目标高校', '批次', '年份', '考核流程', '面试真题回忆'],
+    ['p1', '经验', '小林', 2022, degree, '机自（含农机）', '浙大', '夏令营', 2026, '面试', '原理'],
+    ['s1', '入面', '小林', 2022, '1', '机自含农机', '华科', '夏令营', 2026],
+    ['s2', '入面', '小周', 2022, '智能制造', '1', '浙大', '夏令营', 2026],
+    ['s3', '入面', '小周', 2022, '智能制造', '机自含农机', '华科', '夏令营', 2026],
+    ['s4', '入面', '小吴', 2022, '新能源与智能汽车', '机自（含农机）', '浙大', '夏令营', 2026],
+    ['s5', '入面', '小吴', 2022, '1', '工设', '华科', '夏令营', 2026],
+    ['s6', '入面', '小吴', 2022, '1', '', '上交', '夏令营', 2026],
+  ]));
+  assert.match(run(), /无法从本科专业推断专业通道/);
+  const [authors, posts, shortlists] = snapshot().map(value => JSON.parse(value));
+  assert.equal(authors.length, 3);
+  const records = [...posts, ...shortlists];
+  assert.equal(records.length, 6);
+  assert.deepEqual(records.filter(item => item.authorId === 'lin').map(item => [item.id, item.sourceId, item.major]),
+    [['old-p', 'p1', 'nongji'], ['old-s', 's1', 'nongji']]);
+  assert.deepEqual(Object.fromEntries(shortlists.map(item => [item.sourceId, item.major])),
+    { s1: 'nongji', s2: 'jizi', s3: 'jizi', s4: 'jizi', s5: 'gongshe' });
+});
+
 const uploadHeaders = ['填写ID', '专业通道', '目标高校', '昵称', '批次', '年份', '考核流程', '面试真题回忆',
   ...Array.from({ length: 10 }, (_, i) => '可以用上的复试资料:文件_' + (i + 1))];
 const submission = ['id123', '机自', '浙大', '小周', '夏令营', 2026, '流程', '真题'];
@@ -425,7 +469,7 @@ test('隔离导入、完整构建、幂等、失败回滚', t => {
   assert.deepEqual(posts[0].attachments, [{ type: 'cloud', name: '网盘复试资料', url: 'https://pan.baidu.com/s/xxx', code: 'abcd' }]);
   assert.equal(posts[1].date, '2025-09-02');
   assert.deepEqual(shortlists.map(x => [x.major, x.university, x.batch]), [
-    ['jizi', 'cas-sia', '九推'], ['chengxing', 'casic-10', '冬令营'], ['gongshe', 'hust', '十推'],
+    ['nongji', 'cas-sia', '九推'], ['chengxing', 'casic-10', '冬令营'], ['gongshe', 'hust', '十推'],
   ]);
   assert.match(run(), /没有需要写入/);
   assert.deepEqual(snapshot(), after);

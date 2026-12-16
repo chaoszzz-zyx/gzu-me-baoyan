@@ -166,9 +166,15 @@ function attachments({ cloudName, cloudUrl = '', cloudCode }) {
   return [{ type: 'cloud', name: cloudName || '网盘复试资料', url: url.href, code: placeholder(code) ? '' : code }];
 }
 
+function isLegacyMajor(value) {
+  const key = norm(value);
+  return /机自|机械设计/.test(key) && /农机|农业机械/.test(key) && !/成型|成形|工设|工业设计/.test(key);
+}
+
 export function majorId(value) {
   return choose(value, {
-    jizi: /机自|农机|机械设计|农业机械|^jizi$/,
+    jizi: /机自|机械设计|^jizi$/,
+    nongji: /农机|农业机械|^nongji$/,
     chengxing: /成型|成形|^chengxing$/,
     gongshe: /工设|工业设计|^gongshe$/,
   }, '专业通道');
@@ -191,7 +197,8 @@ function convert(row, headers, explicit) {
   const isPost = explicit ? explicit === 'posts' : Boolean(row.process || row.interview ||
     (headers.includes('process') || headers.includes('interview')) && !row.college && !row.note);
   if (!row.name) throw Error('缺少姓名或昵称（不使用系统提交人）');
-  const major = row.major ? majorId(row.major) : '';
+  const legacyMajor = isLegacyMajor(row.major);
+  const major = row.major && !legacyMajor ? majorId(row.major) : '';
   const { id: university, suffix: inferredCollege } = resolveSchool(row.university);
   const college = combineCollege(inferredCollege, row.college);
   const batch = choose(row.batch, {
@@ -212,6 +219,7 @@ function convert(row, headers, explicit) {
   };
   return {
     author, type: isPost ? 'posts' : 'shortlists', sourceId: row.sourceId || '',
+    ...(legacyMajor ? { legacyMajor: 'jizi-nongji' } : {}),
     entry: { major, university, batch, year, interview_level: normalizeDegreeLevel(row.interview_level), college, ...details },
     uploadFiles: isPost ? [...new Set(row.uploadFiles)] : [],
   };

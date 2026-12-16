@@ -7,9 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { previewServer } from './serve.mjs';
 
 const pages = [
-  '/', '/home/', '/majors/jizi/', '/majors/chengxing/', '/majors/gongshe/',
+  '/', '/home/', '/majors/jizi/', '/majors/nongji/', '/majors/chengxing/', '/majors/gongshe/',
   '/majors/jizi/zju/', '/majors/jizi/sjtu/', '/majors/jizi/calt/', '/majors/jizi/casic-10/', '/majors/jizi/cas-sia/',
-  '/majors/jizi/szu/', '/majors/jizi/sustech/',
+  '/majors/jizi/szu/', '/majors/jizi/sustech/', '/majors/nongji/cqu/',
   '/bookmarks/', '/contribute/',
 ];
 const assetChecks = {
@@ -43,8 +43,8 @@ async function build(basePath) {
 async function verify(basePath) {
   await access('out/.nojekyll');
   const routes = (await readdir('out', { recursive: true })).filter(path => /(^|[\\/])index\.html$/.test(path));
-  assert.equal(routes.length, 627, 'exported routes');
-  const majors = ['jizi', 'chengxing', 'gongshe'];
+  assert.equal(routes.length, 834, 'exported routes');
+  const majors = ['jizi', 'nongji', 'chengxing', 'gongshe'];
   await Promise.all(majors.map(async (major) => {
     const folder = join('out', 'majors', major);
     const schools = (await readdir(folder, { withFileTypes: true })).filter((entry) => entry.isDirectory() && !entry.name.startsWith('__next.'));
@@ -82,7 +82,13 @@ async function verify(basePath) {
     const posts = JSON.parse(await readFile('content/posts.json', 'utf8'));
     const shortlists = JSON.parse(await readFile('content/shortlists.json', 'utf8'));
     assert.ok(!html['/home/'].includes('class="recent-experience"'));
-    assert.equal((html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"/g) ?? []).length, 206);
+    for (const name of ['机自', '农机', '成型', '工设']) {
+      assert.ok(html['/home/'].includes('<h3>' + name + '</h3>'), name);
+    }
+    assert.doesNotMatch(html['/home/'], /机自（含农机）/);
+    for (const major of majors) {
+      assert.equal((html['/majors/' + major + '/'].match(/<a\b[^>]*class="university-card"/g) ?? []).length, 206, major);
+    }
     assert.match(html['/majors/jizi/'], /仅看有内容/);
     assert.match(html['/majors/jizi/'], />211<\/button><button[^>]*class="pill"[^>]*>双一流<\/button>/);
     const doubleFirstCards = (html['/majors/jizi/'].match(/<a\b[^>]*class="university-card"[\s\S]*?<\/a>/g) ?? [])
@@ -127,7 +133,7 @@ async function verify(basePath) {
       const card = checkFormLink(contribute, title, url);
       assert.ok(card.includes('打开 WPS 表单') && card.includes('class="contribute-card"'));
     }
-    for (const path of pages.filter(path => /^\/majors\/jizi\/[^/]+\/$/.test(path))) {
+    for (const path of pages.filter(path => /^\/majors\/(?:jizi|nongji)\/[^/]+\/$/.test(path))) {
       const detail = html[path];
       assert.ok(detail.includes('href="' + basePath + '/contribute/"'), '顶栏投稿入口');
       checkFormLink(detail, '分享该校经验', experienceUrl);
@@ -155,7 +161,7 @@ async function verify(basePath) {
     for (const removed of ['/api/auth/login', '/gate/', '/auth/', '/admin/', '/profile/', '/submit/', '/majors/jizi/unknown/']) {
       await (await get(removed, 404)).arrayBuffer();
     }
-    console.log('PASS: ' + (basePath || '/') + ' · 3 majors, 618 school routes, public files and static bundles');
+    console.log('PASS: ' + (basePath || '/') + ' · 4 majors, 824 school routes, public files and static bundles');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
