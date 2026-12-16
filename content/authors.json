@@ -362,5 +362,31 @@
     "competitions": "省奖若干",
     "honors": "无",
     "id": "author-88ee9f0ba77ce6fd9a9c112f"
+  },
+  {
+    "name": "六幺零",
+    "grade": "2022级",
+    "destination": "重庆大学机械与运载工程学院",
+    "graduate_major": "085500机械工程",
+    "admission_level": "专硕",
+    "undergrad_major": "机械电子工程",
+    "ranking": "76/360",
+    "research": "无",
+    "competitions": "第一负责人国一一项，国三一项目",
+    "honors": "三好学生、校级一等奖学金",
+    "id": "author-d1ccd8319b86f5abc61d3057"
+  },
+  {
+    "name": "华仔",
+    "grade": "2022级",
+    "destination": "南京大学集成电路学院",
+    "graduate_major": "085400电子信息",
+    "admission_level": "专硕",
+    "undergrad_major": "机械电子工程",
+    "ranking": "2/322",
+    "research": "sci二区一作 sci二区四作 发明专利两篇 省级大创 srt若干",
+    "competitions": "机创国一3/5 工创省一3/3 成图两年省二",
+    "honors": "国家奖学金/感恩近现代科学家奖学金/省三好/省优毕/校一等两次",
+    "id": "author-7a17314d85a0b2dd41a0c6d7"
   }
 ]
