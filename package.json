@@ -1,0 +1,32 @@
+{
+  "name": "gzu-me-baoyan",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "import": "node scripts/import-wps.mjs",
+    "test:import": "node --test scripts/import-wps.test.mjs",
+    "dev": "next dev",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "lucide-react": "^1.89.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "csv-parse": "^7.0.3",
+    "fflate": "^0.8.4",
+    "read-excel-file": "^9.3.26",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
